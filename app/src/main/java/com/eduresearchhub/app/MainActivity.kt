@@ -177,8 +177,9 @@ private fun EdureSearchApp() {
                     onSave = { title, body ->
                         val current = drafts.firstOrNull { it.id == selectedDraftId }
                         val itemId = current?.id ?: nextAvailableDraftId(drafts.map { it.id }.toMutableSet())
+                        val cleanTitle = title.trim().ifBlank { selectedTool!!.title }
                         val item = SavedDraft(itemId, selectedTool!!.title,
-                            title.ifBlank { selectedTool!!.title }, body, System.currentTimeMillis())
+                            cleanTitle, body, System.currentTimeMillis())
                         drafts = (listOf(item) + drafts.filterNot { it.id == item.id }).sortedByDescending { it.updatedAt }
                         storeDrafts(context, drafts)
                         selectedDraftId = item.id
@@ -533,7 +534,14 @@ private fun ToolWorkspace(
             Spacer(Modifier.width(8.dp))
             Text("Choose a writing template")
         }
-        Button(onClick = { onSave(title, body); savedTitle = title; savedBody = body; saved = true },
+        Button(onClick = {
+            val cleanTitle = title.trim().ifBlank { tool.title }
+            title = cleanTitle
+            onSave(cleanTitle, body)
+            savedTitle = cleanTitle
+            savedBody = body
+            saved = true
+        },
             enabled = title.isNotBlank() || body.isNotBlank(),
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
             Icon(Icons.Default.Save, contentDescription = null)
@@ -607,8 +615,10 @@ private fun ToolWorkspace(
             text = { Text("You have changes that have not been saved. Save this project before leaving?") },
             confirmButton = {
                 TextButton(onClick = {
-                    onSave(title, body)
-                    savedTitle = title
+                    val cleanTitle = title.trim().ifBlank { tool.title }
+                    title = cleanTitle
+                    onSave(cleanTitle, body)
+                    savedTitle = cleanTitle
                     savedBody = body
                     saved = true
                     showExitConfirmation = false
