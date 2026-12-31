@@ -783,7 +783,19 @@ private fun ProjectsScreen(
                 }
             }
         } else if (visibleDrafts.isEmpty()) {
-            Text("No projects match your search.", color = if (darkMode) Color(0xFFB7C1D0) else Muted, modifier = Modifier.padding(12.dp))
+            Column(
+                Modifier.fillMaxWidth().padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(Icons.Default.SearchOff, contentDescription = null, tint = Muted, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.height(8.dp))
+                Text("No projects match these filters.", color = if (darkMode) Color(0xFFB7C1D0) else Muted)
+                TextButton(onClick = {
+                    searchText = ""
+                    selectedToolFilter = "All tools"
+                    favoritesOnly = false
+                }) { Text("Clear all filters") }
+            }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 visibleDrafts.forEach { draft ->
