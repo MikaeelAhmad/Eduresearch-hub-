@@ -177,13 +177,25 @@ private fun loadDrafts(context: Context): List<SavedDraft> {
 }
 
 private fun storeDrafts(context: Context, drafts: List<SavedDraft>) {
+    val estimatedTextChars = drafts.sumOf {
+        it.tool.length.toLong() + it.title.length.toLong() + it.body.length.toLong() + 128L
+    }
+    if (!canStoreDraftCollection(drafts.size, estimatedTextChars)) {
+        Toast.makeText(context, "Cannot save: local project storage limit reached. Export a backup or remove old projects.", Toast.LENGTH_LONG).show()
+        return
+    }
     val array = JSONArray()
     drafts.forEach { draft ->
         array.put(JSONObject().put("id", draft.id).put("tool", draft.tool)
             .put("title", draft.title).put("body", draft.body).put("updatedAt", draft.updatedAt).put("favorite", draft.favorite))
     }
+    val json = array.toString()
+    if (json.length > MAX_LOCAL_DRAFTS_JSON_CHARS) {
+        Toast.makeText(context, "Cannot save: local project data is too large. Export a backup or remove old projects.", Toast.LENGTH_LONG).show()
+        return
+    }
     context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
-        .edit().putString("drafts", array.toString()).apply()
+        .edit().putString("drafts", json).apply()
 }
 
 @Composable
