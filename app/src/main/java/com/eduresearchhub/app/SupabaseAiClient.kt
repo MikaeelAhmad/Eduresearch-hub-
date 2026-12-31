@@ -13,14 +13,16 @@ import java.net.URL
  * Gemini credentials remain exclusively in Supabase Function secrets.
  */
 object SupabaseAiClient {
+    // Public Supabase project configuration. Publishable keys are intended for client apps.
+    private const val DEFAULT_SUPABASE_URL = "https://jiwkhgckbvjzpzzxdbfs.supabase.co"
+    private const val DEFAULT_SUPABASE_PUBLIC_KEY = "sb_publishable_vZcFCXazW2LwjE8OSy7UJQ_sqKMK_it"
+
     suspend fun generate(context: Context, tool: String, prompt: String, language: String = ""): String =
         withContext(Dispatchers.IO) {
             require(prompt.isNotBlank() && prompt.length <= 12_000) { "Prompt must be between 1 and 12,000 characters." }
             val prefs = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
-            val base = prefs.getString("supabase_url", null)?.trimEnd('/')
-                ?: throw IllegalStateException("Configure the Supabase project URL first.")
-            val publicKey = prefs.getString("supabase_anon_key", null)
-                ?: throw IllegalStateException("Configure the Supabase public key first.")
+            val base = (prefs.getString("supabase_url", null) ?: DEFAULT_SUPABASE_URL).trimEnd('/')
+            val publicKey = prefs.getString("supabase_anon_key", null) ?: DEFAULT_SUPABASE_PUBLIC_KEY
             require(base.startsWith("https://")) { "Supabase URL must use HTTPS." }
 
             var accessToken = prefs.getString("supabase_ai_access_token", null)
