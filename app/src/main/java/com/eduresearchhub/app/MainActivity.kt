@@ -90,7 +90,7 @@ private fun EdureSearchApp() {
     var selectedDraftId by remember { mutableStateOf<Long?>(null) }
     var showProjects by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var darkMode by remember { mutableStateOf(false) }
+    var darkMode by remember { mutableStateOf(context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) }
     var drafts by remember { mutableStateOf(loadDrafts(context)) }
 
     MaterialTheme(
@@ -139,7 +139,11 @@ private fun EdureSearchApp() {
                     onQueryChange = { query = it },
                     onToolClick = { selectedDraftId = null; selectedTool = it },
                     darkMode = darkMode,
-                    onThemeChange = { darkMode = it },
+                    onThemeChange = { enabled ->
+                        darkMode = enabled
+                        context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
+                            .edit().putBoolean("dark_mode", enabled).apply()
+                    },
                     projectCount = drafts.size,
                     onProjectsClick = { showProjects = true }
                 )
