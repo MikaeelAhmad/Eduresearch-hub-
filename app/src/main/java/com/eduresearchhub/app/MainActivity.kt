@@ -307,9 +307,11 @@ private fun ToolWorkspace(
 ) {
     var title by remember(existing?.id, tool.title) { mutableStateOf(existing?.title ?: "") }
     var body by remember(existing?.id, tool.title) { mutableStateOf(existing?.body ?: "") }
+    var savedTitle by remember(existing?.id, tool.title) { mutableStateOf(existing?.title ?: "") }
+    var savedBody by remember(existing?.id, tool.title) { mutableStateOf(existing?.body ?: "") }
     var saved by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
-    val hasUnsavedChanges = title != (existing?.title ?: "") || body != (existing?.body ?: "")
+    val hasUnsavedChanges = title != savedTitle || body != savedBody
     val requestExit = {
         if (hasUnsavedChanges) showExitConfirmation = true else onBack()
     }
@@ -397,7 +399,7 @@ private fun ToolWorkspace(
             placeholder = { Text("Write, paste or organise your content here…") },
             shape = RoundedCornerShape(14.dp), colors = if (darkMode) OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF66738A), focusedLabelColor = Gold, unfocusedLabelColor = Color(0xFFB7C1D0), cursorColor = Gold) else OutlinedTextFieldDefaults.colors())
         Spacer(Modifier.height(12.dp))
-        Button(onClick = { onSave(title, body); saved = true },
+        Button(onClick = { onSave(title, body); savedTitle = title; savedBody = body; saved = true },
             enabled = title.isNotBlank() || body.isNotBlank(),
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
             Icon(Icons.Default.Save, contentDescription = null)
@@ -435,6 +437,8 @@ private fun ToolWorkspace(
             confirmButton = {
                 TextButton(onClick = {
                     onSave(title, body)
+                    savedTitle = title
+                    savedBody = body
                     saved = true
                     showExitConfirmation = false
                     onBack()
