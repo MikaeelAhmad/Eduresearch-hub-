@@ -256,6 +256,9 @@ private fun EdureSearchApp() {
                         storeDrafts(context, drafts)
                     },
                     onImport = { imported ->
+                        if (!canMergeDraftCounts(drafts.size, imported.size)) {
+                            throw IllegalArgumentException("Restoring these projects would exceed the 10,000-project device limit")
+                        }
                         val usedIds = drafts.map { it.id }.toMutableSet()
                         val safeImported = imported.map { item ->
                             if (usedIds.add(item.id)) item
