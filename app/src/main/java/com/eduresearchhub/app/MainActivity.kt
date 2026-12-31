@@ -102,13 +102,8 @@ private fun EdureSearchApp() {
     var darkMode by remember { mutableStateOf(context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) }
     var drafts by remember { mutableStateOf(loadDrafts(context)) }
 
-    BackHandler(enabled = selectedTool != null || showProjects) {
-        if (selectedTool != null) {
-            selectedTool = null
-            selectedDraftId = null
-        } else {
-            showProjects = false
-        }
+    BackHandler(enabled = showProjects) {
+        showProjects = false
     }
 
     MaterialTheme(
@@ -313,6 +308,12 @@ private fun ToolWorkspace(
     var title by remember(existing?.id, tool.title) { mutableStateOf(existing?.title ?: "") }
     var body by remember(existing?.id, tool.title) { mutableStateOf(existing?.body ?: "") }
     var saved by remember { mutableStateOf(false) }
+    var showExitConfirmation by remember { mutableStateOf(false) }
+    val hasUnsavedChanges = title != (existing?.title ?: "") || body != (existing?.body ?: "")
+    val requestExit = {
+        if (hasUnsavedChanges) showExitConfirmation = true else onBack()
+    }
+    BackHandler { requestExit() }
     val context = LocalContext.current
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
@@ -368,7 +369,7 @@ private fun ToolWorkspace(
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(if (darkMode) Navy else Canvas).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
+            IconButton(onClick = requestExit) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
             Text("Studio workspace", color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 13.sp)
         }
         Spacer(Modifier.height(20.dp))
@@ -425,6 +426,30 @@ private fun ToolWorkspace(
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+    if (showExitConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirmation = false },
+            title = { Text("Unsaved changes") },
+            text = { Text("You have changes that have not been saved. Save this project before leaving?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSave(title, body)
+                    saved = true
+                    showExitConfirmation = false
+                    onBack()
+                }, enabled = title.isNotBlank() || body.isNotBlank()) { Text("Save and leave") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showExitConfirmation = false
+                        onBack()
+                    }) { Text("Discard") }
+                    TextButton(onClick = { showExitConfirmation = false }) { Text("Stay") }
+                }
+            }
+        )
     }
 }
 
