@@ -13,3 +13,20 @@ internal fun validateImportedDraft(id: Long, tool: String, title: String, body: 
         else -> null
     }
 }
+
+/**
+ * Checks a persisted draft record while loading local data. Existing IDs are supplied
+ * by the caller so duplicate records can be rejected without discarding valid siblings.
+ */
+internal fun isValidStoredDraftRecord(
+    id: Long,
+    tool: String,
+    title: String,
+    body: String,
+    updatedAt: Long,
+    existingIds: Set<Long>
+): Boolean {
+    return validateImportedDraft(id, tool, title, body) == null &&
+        updatedAt >= 0L &&
+        id !in existingIds
+}
