@@ -398,6 +398,17 @@ private fun ToolWorkspace(
             label = { Text("Your notes or content") },
             placeholder = { Text("Write, paste or organise your content here…") },
             shape = RoundedCornerShape(14.dp), colors = if (darkMode) OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF66738A), focusedLabelColor = Gold, unfocusedLabelColor = Color(0xFFB7C1D0), cursorColor = Gold) else OutlinedTextFieldDefaults.colors())
+        val wordCount = body.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.End
+        ) {
+            Text(
+                "$wordCount words  •  ${body.length} characters",
+                color = Muted,
+                fontSize = 11.sp
+            )
+        }
         Spacer(Modifier.height(12.dp))
         Button(onClick = { onSave(title, body); savedTitle = title; savedBody = body; saved = true },
             enabled = title.isNotBlank() || body.isNotBlank(),
