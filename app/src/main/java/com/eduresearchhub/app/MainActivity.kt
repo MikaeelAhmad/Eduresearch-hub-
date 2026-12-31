@@ -408,6 +408,7 @@ private fun ProjectsScreen(
     onDuplicate: (SavedDraft) -> Unit
 ) {
     var searchText by remember { mutableStateOf("") }
+    var oldestFirst by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<SavedDraft?>(null) }
     var pendingRename by remember { mutableStateOf<SavedDraft?>(null) }
     var renameTitle by remember { mutableStateOf("") }
@@ -415,6 +416,8 @@ private fun ProjectsScreen(
         it.title.contains(searchText, ignoreCase = true) ||
             it.tool.contains(searchText, ignoreCase = true) ||
             it.body.contains(searchText, ignoreCase = true)
+    }.let { matches ->
+        if (oldestFirst) matches.sortedBy { it.updatedAt } else matches.sortedByDescending { it.updatedAt }
     }
     Column(Modifier.fillMaxSize().background(Canvas).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -426,15 +429,26 @@ private fun ProjectsScreen(
         }
         Spacer(Modifier.height(16.dp))
         if (drafts.isNotEmpty()) {
-            OutlinedTextField(
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
                 value = searchText,
                 onValueChange = { searchText = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("Search saved projects…") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.weight(1f)
             )
+                Spacer(Modifier.width(8.dp))
+                IconButton(onClick = { oldestFirst = !oldestFirst }) {
+                    Icon(
+                        if (oldestFirst) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                        contentDescription = if (oldestFirst) "Oldest first" else "Newest first",
+                        tint = Navy
+                    )
+                }
+            }
             Spacer(Modifier.height(14.dp))
         }
         if (drafts.isEmpty()) {
