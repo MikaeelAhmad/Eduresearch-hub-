@@ -35,7 +35,7 @@ An Android-first educational AI and research studio.
 - Local JSON backup and restore through Android document pickers; restore merges projects without deleting existing local work.
 - Native Android PDF export through the system document picker, with basic pagination, page footer, and guaranteed document cleanup after export attempts.
 - Clear-all action when project search and filters return no matches.
-- Branded navy-and-gold Android launcher icon.
+- Branded navy-and-gold Android launcher icon, including adaptive and round icon resources for modern Android launchers.
 - GitHub Actions workflows that build and publish test debug APK releases.
 
 ## Development and safety principles
