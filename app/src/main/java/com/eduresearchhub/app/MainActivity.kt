@@ -219,6 +219,7 @@ private fun EdureSearchApp() {
     var selectedTool by remember { mutableStateOf<StudioTool?>(null) }
     var selectedDraftId by remember { mutableStateOf<Long?>(null) }
     var showProjects by remember { mutableStateOf(false) }
+    var showChatAssistant by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var darkMode by remember { mutableStateOf(context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) }
     val database = remember { RoomDraftDatabase.get(context) }
@@ -242,8 +243,8 @@ private fun EdureSearchApp() {
         }
     }
 
-    BackHandler(enabled = showProjects) {
-        showProjects = false
+    BackHandler(enabled = showProjects || showChatAssistant) {
+        if (showChatAssistant) showChatAssistant = false else showProjects = false
     }
 
     MaterialTheme(
@@ -323,6 +324,10 @@ private fun EdureSearchApp() {
                         persistDrafts(updated, "${imported.size} project(s) restored")
                     }
                 )
+                showChatAssistant -> ChatAssistantScreen(
+                    darkMode = darkMode,
+                    onBack = { showChatAssistant = false }
+                )
                 else -> Dashboard(
                     query = query,
                     onQueryChange = { query = it },
@@ -339,7 +344,8 @@ private fun EdureSearchApp() {
                         selectedDraftId = draft.id
                         selectedTool = studioTools.firstOrNull { it.title == draft.tool }
                     },
-                    onProjectsClick = { showProjects = true }
+                    onProjectsClick = { showProjects = true },
+                    onChatClick = { showChatAssistant = true }
                 )
             }
         }
@@ -356,7 +362,8 @@ private fun Dashboard(
     projectCount: Int,
     recentDrafts: List<SavedDraft>,
     onOpenDraft: (SavedDraft) -> Unit,
-    onProjectsClick: () -> Unit
+    onProjectsClick: () -> Unit,
+    onChatClick: () -> Unit
 ) {
     val filtered = studioTools.filter {
         it.title.contains(query, ignoreCase = true) || it.subtitle.contains(query, ignoreCase = true)
@@ -390,7 +397,20 @@ private fun Dashboard(
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
+        Button(
+            onClick = onChatClick,
+            modifier = Modifier.fillMaxWidth().height(58.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Navy)
+        ) {
+            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Gold)
+            Spacer(Modifier.width(10.dp))
+            Text("Chat with AI", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Spacer(Modifier.weight(1f))
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.White)
+        }
+        Spacer(Modifier.height(14.dp))
         Surface(
             modifier = Modifier.fillMaxWidth().clickable(onClick = onProjectsClick),
             color = if (darkMode) NavySoft else Color.White,
