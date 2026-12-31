@@ -176,13 +176,14 @@ private fun loadDrafts(context: Context): List<SavedDraft> {
     }
 }
 
-private fun storeDrafts(context: Context, drafts: List<SavedDraft>) {
-    val estimatedTextChars = drafts.sumOf {
-        it.tool.length.toLong() + it.title.length.toLong() + it.body.length.toLong() + 128L
+private fun storeDrafts(context: Context, drafts: List<SavedDraft>): Boolean {
+    // Reserve the worst-case JSON escape expansion (\uXXXX) before allocating the JSON array.
+    val estimatedJsonChars = drafts.sumOf {
+        (it.tool.length.toLong() + it.title.length.toLong() + it.body.length.toLong()) * 6L + 256L
     }
-    if (!canStoreDraftCollection(drafts.size, estimatedTextChars)) {
+    if (!canStoreDraftCollection(drafts.size, estimatedJsonChars)) {
         Toast.makeText(context, "Cannot save: local project storage limit reached. Export a backup or remove old projects.", Toast.LENGTH_LONG).show()
-        return
+        return false
     }
     val array = JSONArray()
     drafts.forEach { draft ->
@@ -192,10 +193,14 @@ private fun storeDrafts(context: Context, drafts: List<SavedDraft>) {
     val json = array.toString()
     if (json.length > MAX_LOCAL_DRAFTS_JSON_CHARS) {
         Toast.makeText(context, "Cannot save: local project data is too large. Export a backup or remove old projects.", Toast.LENGTH_LONG).show()
-        return
+        return false
     }
-    context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
-        .edit().putString("drafts", json).apply()
+    val saved = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
+        .edit().putString("drafts", json).commit()
+    if (!saved) {
+        Toast.makeText(context, "Could not save projects to this device. Check available storage and try again.", Toast.LENGTH_LONG).show()
+    }
+    return saved
 }
 
 @Composable
@@ -228,9 +233,11 @@ private fun EdureSearchApp() {
                         val cleanTitle = title.trim().ifBlank { selectedTool!!.title }
                         val item = SavedDraft(itemId, selectedTool!!.title,
                             cleanTitle, body, System.currentTimeMillis())
-                        drafts = (listOf(item) + drafts.filterNot { it.id == item.id }).sortedByDescending { it.updatedAt }
-                        storeDrafts(context, drafts)
-                        selectedDraftId = item.id
+                        val updated = (listOf(item) + drafts.filterNot { it.id == item.id }).sortedByDescending { it.updatedAt }
+                        if (storeDrafts(context, updated)) {
+                            drafts = updated
+                            selectedDraftId = item.id
+                        }
                     },
                     onBack = { selectedTool = null; selectedDraftId = null }
                 )
@@ -244,20 +251,20 @@ private fun EdureSearchApp() {
                         showProjects = false
                     },
                     onRename = { draft, newTitle ->
-                        drafts = drafts.map { item ->
+                        val updated = drafts.map { item ->
                             if (item.id == draft.id) item.copy(title = newTitle, updatedAt = System.currentTimeMillis()) else item
                         }.sortedByDescending { it.updatedAt }
-                        storeDrafts(context, drafts)
+                        if (storeDrafts(context, updated)) drafts = updated
                     },
                     onDelete = { draft ->
-                        drafts = drafts.filterNot { it.id == draft.id }
-                        storeDrafts(context, drafts)
+                        val updated = drafts.filterNot { it.id == draft.id }
+                        if (storeDrafts(context, updated)) drafts = updated
                     },
                     onToggleFavorite = { draft ->
-                        drafts = drafts.map { item ->
+                        val updated = drafts.map { item ->
                             if (item.id == draft.id) item.copy(favorite = !item.favorite, updatedAt = System.currentTimeMillis()) else item
                         }
-                        storeDrafts(context, drafts)
+                        if (storeDrafts(context, updated)) drafts = updated
                     },
                     onDuplicate = { draft ->
                         val copy = draft.copy(
@@ -265,8 +272,8 @@ private fun EdureSearchApp() {
                             title = draft.title + " (Copy)",
                             updatedAt = System.currentTimeMillis()
                         )
-                        drafts = (listOf(copy) + drafts).sortedByDescending { it.updatedAt }
-                        storeDrafts(context, drafts)
+                        val updated = (listOf(copy) + drafts).sortedByDescending { it.updatedAt }
+                        if (storeDrafts(context, updated)) drafts = updated
                     },
                     onImport = { imported ->
                         if (!canMergeDraftCounts(drafts.size, imported.size)) {
@@ -277,8 +284,9 @@ private fun EdureSearchApp() {
                             if (usedIds.add(item.id)) item
                             else item.copy(id = nextAvailableDraftId(usedIds))
                         }
-                        drafts = (safeImported + drafts).sortedByDescending { it.updatedAt }
-                        storeDrafts(context, drafts)
+                        val updated = (safeImported + drafts).sortedByDescending { it.updatedAt }
+                        if (storeDrafts(context, updated)) drafts = updated
+                        else throw IllegalStateException("The restored projects could not be saved. Your existing projects have not been changed.")
                     }
                 )
                 else -> Dashboard(
