@@ -19,6 +19,9 @@ class DraftValidationTest {
         assertEquals(false, canStoreDraftCollection(1, 5_000_001L))
         assertEquals(false, canStoreDraftCollection(-1, 0L))
         assertEquals(false, canStoreDraftCollection(1, -1L))
+        assertEquals(true, canStoreDraftCollection(0, 0L))
+        assertEquals(true, canStoreDraftCollection(10_000, 5_000_000L))
+        assertEquals(false, canStoreDraftCollection(10_000, Long.MAX_VALUE))
     }
 
     @Test
