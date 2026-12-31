@@ -69,7 +69,7 @@ internal fun ChatAssistantScreen(darkMode: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sessions by remember { mutableStateOf(loadChatSessions(context)) }
-    var activeId by remember { mutableStateOf(sessions.firstOrNull()?.id) }
+    var activeId by remember { mutableStateOf<Long?>(null) }
     var input by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -260,7 +260,7 @@ internal fun ChatAssistantScreen(darkMode: Boolean, onBack: () -> Unit) {
                             }
                         }
                     },
-                    enabled = input.isNotBlank() && !loading,
+                    enabled = input.isNotBlank() && !loading && !showHistory,
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF101B32), contentColor = Color.White)
                 ) { Icon(Icons.Default.Send, contentDescription = "Send message") }
             }
