@@ -134,8 +134,16 @@ private fun loadDrafts(context: Context): List<SavedDraft> {
                 .apply()
         }
     }
+    if (!isLocalDraftPayloadWithinLimits(raw.length, 0)) {
+        preserveRecoveryCopy()
+        return emptyList()
+    }
     return try {
         val array = JSONArray(raw)
+        if (!isLocalDraftPayloadWithinLimits(raw.length, array.length())) {
+            preserveRecoveryCopy()
+            return emptyList()
+        }
         val recovered = mutableListOf<SavedDraft>()
         var invalidRecords = false
         for (index in 0 until array.length()) {

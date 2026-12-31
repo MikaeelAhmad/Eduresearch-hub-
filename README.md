@@ -31,7 +31,7 @@ An Android-first educational AI and research studio.
 - Dedicated editable workspace for each tool, with three structured starter templates per tool.
 - Export current workspace as PDF or plain text (TXT).
 - Local draft persistence on the Android device, including saved favourite status across app restarts.
-- Recovery safeguard: if the local drafts JSON cannot be read, its raw contents are preserved in a separate private preference before the app accepts later saves.
+- Recovery safeguard: if the local drafts JSON cannot be read, its raw contents are preserved in a separate private preference before the app accepts later saves. Local loading also rejects payloads over 5,000,000 characters or 10,000 records and preserves the original payload for export rather than parsing an oversized collection.
 - My Projects: open, rename, duplicate, favourite/unfavourite, filter by tool or favourites, search, sort, share as text, and delete with confirmation.
 - Scrollable project list and compact overflow menu for project actions.
 - Local JSON backup and restore through Android document pickers; restore merges projects without deleting existing local work.

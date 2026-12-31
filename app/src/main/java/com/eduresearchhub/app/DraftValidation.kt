@@ -1,5 +1,11 @@
 package com.eduresearchhub.app
 
+internal const val MAX_LOCAL_DRAFTS_JSON_CHARS = 5_000_000
+internal const val MAX_LOCAL_DRAFT_RECORDS = 10_000
+
+internal fun isLocalDraftPayloadWithinLimits(characterCount: Int, recordCount: Int): Boolean =
+    characterCount in 0..MAX_LOCAL_DRAFTS_JSON_CHARS && recordCount in 0..MAX_LOCAL_DRAFT_RECORDS
+
 /**
  * Validates imported local project fields before they are accepted from a backup.
  * Returns a readable validation error, or null when the fields are valid.
