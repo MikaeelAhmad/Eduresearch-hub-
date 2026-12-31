@@ -13,6 +13,15 @@ class DraftValidationTest {
     }
 
     @Test
+    fun localDraftCollectionMustStayWithinStorageLimits() {
+        assertEquals(true, canStoreDraftCollection(10_000, 5_000_000L))
+        assertEquals(false, canStoreDraftCollection(10_001, 10L))
+        assertEquals(false, canStoreDraftCollection(1, 5_000_001L))
+        assertEquals(false, canStoreDraftCollection(-1, 0L))
+        assertEquals(false, canStoreDraftCollection(1, -1L))
+    }
+
+    @Test
     fun acceptsValidProject() {
         assertNull(validateImportedDraft(1L, "Hausa Translator", "Fassara", "Sannu ƙ, ɗ, ɓ"))
     }
