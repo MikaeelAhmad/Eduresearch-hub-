@@ -178,6 +178,11 @@ private fun EdureSearchApp() {
                             .edit().putBoolean("dark_mode", enabled).apply()
                     },
                     projectCount = drafts.size,
+                    recentDrafts = drafts.take(3),
+                    onOpenDraft = { draft ->
+                        selectedDraftId = draft.id
+                        selectedTool = studioTools.firstOrNull { it.title == draft.tool }
+                    },
                     onProjectsClick = { showProjects = true }
                 )
             }
@@ -193,6 +198,8 @@ private fun Dashboard(
     darkMode: Boolean,
     onThemeChange: (Boolean) -> Unit,
     projectCount: Int,
+    recentDrafts: List<SavedDraft>,
+    onOpenDraft: (SavedDraft) -> Unit,
     onProjectsClick: () -> Unit
 ) {
     val filtered = studioTools.filter {
@@ -237,6 +244,33 @@ private fun Dashboard(
                     Text("$projectCount saved local drafts", color = Muted, fontSize = 11.sp)
                 }
                 Icon(Icons.Default.ChevronRight, contentDescription = "Open projects", tint = Muted)
+            }
+        }
+        if (recentDrafts.isNotEmpty()) {
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Recently opened work", color = if (darkMode) Color.White else Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Latest 3", color = Muted, fontSize = 11.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                recentDrafts.forEach { draft ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenDraft(draft) },
+                        color = if (darkMode) NavySoft else Color.White,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Description, contentDescription = null, tint = Gold)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(draft.title, color = if (darkMode) Color.White else Ink, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(draft.tool, color = Muted, fontSize = 11.sp, maxLines = 1)
+                            }
+                            Icon(Icons.Default.ChevronRight, contentDescription = "Open project", tint = Muted)
+                        }
+                    }
+                }
             }
         }
         Spacer(Modifier.height(20.dp))
