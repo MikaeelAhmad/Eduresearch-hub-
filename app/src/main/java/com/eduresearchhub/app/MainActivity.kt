@@ -120,6 +120,12 @@ private fun EdureSearchApp() {
                         selectedTool = studioTools.firstOrNull { it.title == draft.tool }
                         showProjects = false
                     },
+                    onRename = { draft, newTitle ->
+                        drafts = drafts.map { item ->
+                            if (item.id == draft.id) item.copy(title = newTitle, updatedAt = System.currentTimeMillis()) else item
+                        }.sortedByDescending { it.updatedAt }
+                        storeDrafts(context, drafts)
+                    },
                     onDelete = { draft ->
                         drafts = drafts.filterNot { it.id == draft.id }
                         storeDrafts(context, drafts)
@@ -393,11 +399,14 @@ private fun ProjectsScreen(
     drafts: List<SavedDraft>,
     onBack: () -> Unit,
     onOpen: (SavedDraft) -> Unit,
+    onRename: (SavedDraft, String) -> Unit,
     onDelete: (SavedDraft) -> Unit,
     onDuplicate: (SavedDraft) -> Unit
 ) {
     var searchText by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<SavedDraft?>(null) }
+    var pendingRename by remember { mutableStateOf<SavedDraft?>(null) }
+    var renameTitle by remember { mutableStateOf("") }
     val visibleDrafts = drafts.filter {
         it.title.contains(searchText, ignoreCase = true) ||
             it.tool.contains(searchText, ignoreCase = true) ||
@@ -447,6 +456,9 @@ private fun ProjectsScreen(
                                 Text(draft.tool, color = Muted, fontSize = 11.sp)
                                 Text(draft.body.take(75).ifBlank { "Empty draft" }, color = Muted, fontSize = 11.sp, maxLines = 2)
                             }
+                            IconButton(onClick = { pendingRename = draft; renameTitle = draft.title }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Rename project", tint = Navy)
+                            }
                             IconButton(onClick = { onDuplicate(draft) }) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate project", tint = Navy)
                             }
@@ -458,6 +470,32 @@ private fun ProjectsScreen(
                 }
             }
         }
+    }
+    pendingRename?.let { draft ->
+        AlertDialog(
+            onDismissRequest = { pendingRename = null },
+            title = { Text("Rename project") },
+            text = {
+                OutlinedTextField(
+                    value = renameTitle,
+                    onValueChange = { renameTitle = it },
+                    label = { Text("Project title") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = renameTitle.isNotBlank(),
+                    onClick = {
+                        onRename(draft, renameTitle.trim())
+                        pendingRename = null
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRename = null }) { Text("Cancel") }
+            }
+        )
     }
     pendingDelete?.let { draft ->
         AlertDialog(
