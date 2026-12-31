@@ -432,8 +432,8 @@ private fun ToolWorkspace(
     }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
+            val document = PdfDocument()
             try {
-                val document = PdfDocument()
                 val pageWidth = 595
                 val pageHeight = 842
                 val margin = 48f
@@ -475,10 +475,11 @@ private fun ToolWorkspace(
                 val output = context.contentResolver.openOutputStream(uri)
                     ?: throw IllegalStateException("Unable to open the selected document.")
                 output.use { document.writeTo(it) }
-                document.close()
                 Toast.makeText(context, "PDF exported successfully.", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {
                 Toast.makeText(context, "Unable to export PDF. Please try again.", Toast.LENGTH_LONG).show()
+            } finally {
+                document.close()
             }
         }
     }
