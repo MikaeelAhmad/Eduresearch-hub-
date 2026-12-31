@@ -36,7 +36,7 @@ An Android-first educational AI and research studio.
 - Native Android PDF export through the system document picker, with basic pagination, page footer, and guaranteed document cleanup after export attempts.
 - Clear-all action when project search and filters return no matches.
 - Branded navy-and-gold Android launcher icon, including adaptive and round icon resources for modern Android launchers.
-- GitHub Actions workflows that build and publish test debug APK releases.
+- GitHub Actions builds the debug APK on source changes. APK releases are published only for version tags (`v*`) or when manually started, avoiding duplicate release builds on every commit.
 
 ## Development and safety principles
 
@@ -60,4 +60,4 @@ An Android-first educational AI and research studio.
 
 The Android project uses Gradle Kotlin DSL and JDK 17. GitHub Actions runs `gradle :app:assembleDebug` and uploads an artifact named `eduresearch-hub-debug-apk`.
 
-Open the [GitHub Actions runs](https://github.com/MikaeelAhmad/Eduresearch-hub-/actions) to inspect build results and download APK artifacts. The latest successful build should be selected for the newest debug APK.
+Open the [GitHub Actions runs](https://github.com/MikaeelAhmad/Eduresearch-hub-/actions) to inspect CI builds and download APK artifacts. To publish a test release, run the Publish Android APK workflow manually or push a version tag such as `v0.2.1`.
