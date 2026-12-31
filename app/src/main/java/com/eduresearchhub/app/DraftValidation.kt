@@ -60,3 +60,7 @@ internal fun validateBackupDraftRecord(
 internal fun canMergeDraftCounts(existingCount: Int, incomingCount: Int): Boolean =
     existingCount >= 0 && incomingCount >= 0 && existingCount <= MAX_LOCAL_DRAFT_RECORDS &&
         incomingCount <= MAX_LOCAL_DRAFT_RECORDS - existingCount
+
+/** Pre-checks local draft text size before JSON is assembled or persisted. */
+internal fun canStoreDraftCollection(recordCount: Int, estimatedTextChars: Long): Boolean =
+    recordCount in 0..MAX_LOCAL_DRAFT_RECORDS && estimatedTextChars in 0L..MAX_LOCAL_DRAFTS_JSON_CHARS.toLong()
