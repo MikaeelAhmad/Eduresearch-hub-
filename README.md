@@ -26,6 +26,7 @@ An Android-first educational AI and research studio.
 ## Implemented foundation features
 
 - Dashboard with search across all ten tools.
+- About screen explaining the current app version, implemented capabilities, planned AI/cloud features, local data handling, and the need to keep backups.
 - Light and dark appearance modes, with the selected theme saved locally.
 - Dedicated editable workspace for each tool, with three structured starter templates per tool.
 - Export current workspace as PDF or plain text (TXT).
@@ -52,7 +53,7 @@ An Android-first educational AI and research studio.
 - The ten tool workspaces are currently editable local workspaces, not connected AI services.
 - AI text generation, live research and source verification, image generation, and video generation are not implemented.
 - Authentication, cloud sync, and multi-device backup are not implemented.
-- Local drafts currently use private app preferences; a Room database migration remains future work. JSON backup/restore is implemented, but should still be tested with real user backups on multiple devices.
+- Local drafts currently use private app preferences; a Room database migration remains future work. The About screen warns users that uninstalling may erase local drafts and recommends exporting backups. JSON backup/restore is implemented, but should still be tested with real user backups on multiple devices.
 - PDF export is implemented for the current workspace. Final document layout, long-document edge cases, and Hausa typography still need device testing.
 - The current APK is a debug build for testing, not a signed production release.
 
@@ -60,4 +61,4 @@ An Android-first educational AI and research studio.
 
 The Android project uses Gradle Kotlin DSL and JDK 17. GitHub Actions runs `gradle :app:assembleDebug` and uploads an artifact named `eduresearch-hub-debug-apk`.
 
-Open the [GitHub Actions runs](https://github.com/MikaeelAhmad/Eduresearch-hub-/actions) to inspect CI builds and download APK artifacts. To publish a test release, run the Publish Android APK workflow manually or push a version tag such as `v0.2.1`.
+Open the [GitHub Actions runs](https://github.com/MikaeelAhmad/Eduresearch-hub-/actions) to inspect CI builds and download APK artifacts. To publish a test release, run the Publish Android APK workflow manually or push a version tag such as `v0.2.2`.
