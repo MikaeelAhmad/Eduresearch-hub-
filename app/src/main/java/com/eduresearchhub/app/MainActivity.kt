@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import org.json.JSONArray
@@ -100,6 +101,15 @@ private fun EdureSearchApp() {
     var query by remember { mutableStateOf("") }
     var darkMode by remember { mutableStateOf(context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) }
     var drafts by remember { mutableStateOf(loadDrafts(context)) }
+
+    BackHandler(enabled = selectedTool != null || showProjects) {
+        if (selectedTool != null) {
+            selectedTool = null
+            selectedDraftId = null
+        } else {
+            showProjects = false
+        }
+    }
 
     MaterialTheme(
         colorScheme = if (darkMode) darkColorScheme(primary = Gold, background = Navy, surface = NavySoft)
