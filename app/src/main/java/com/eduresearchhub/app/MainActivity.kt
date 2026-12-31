@@ -463,39 +463,70 @@ private fun ToolWorkspace(
                 val pageWidth = 595
                 val pageHeight = 842
                 val margin = 48f
-                val titlePaint = Paint().apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textSize = 20f; color = android.graphics.Color.rgb(16, 27, 50) }
-                val bodyPaint = Paint().apply { textSize = 11f; color = android.graphics.Color.rgb(35, 45, 60) }
-                val paragraphs = body.split('\n')
+                val contentWidth = pageWidth - (margin * 2)
+                val bottomLimit = pageHeight - 55f
+                val titlePaint = Paint().apply {
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    textSize = 20f
+                    color = android.graphics.Color.rgb(16, 27, 50)
+                }
+                val bodyPaint = Paint().apply {
+                    textSize = 11f
+                    color = android.graphics.Color.rgb(35, 45, 60)
+                }
                 var pageNumber = 1
                 var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
                 var y = 70f
+
                 fun drawFooter(target: PdfDocument.Page, number: Int) {
-                    val footerPaint = Paint(bodyPaint).apply { textSize = 9f; color = android.graphics.Color.GRAY }
+                    val footerPaint = Paint(bodyPaint).apply {
+                        textSize = 9f
+                        color = android.graphics.Color.GRAY
+                    }
                     target.canvas.drawText("EdureSearch Hub - Digital AI Studio", margin, pageHeight - 28f, footerPaint)
                     target.canvas.drawText("Page $number", pageWidth - margin - 42f, pageHeight - 28f, footerPaint)
                 }
-                page.canvas.drawText(title.ifBlank { tool.title }, margin, y, titlePaint)
-                y += 38f
+
+                fun nextPage() {
+                    drawFooter(page, pageNumber)
+                    document.finishPage(page)
+                    pageNumber++
+                    page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                    y = 60f
+                }
+
+                fun ensureSpace(height: Float) {
+                    if (y + height > bottomLimit) nextPage()
+                }
+
+                // Wrap long titles rather than allowing them to run beyond the page edge.
+                var titleRemaining = title.ifBlank { tool.title }
+                while (titleRemaining.isNotEmpty()) {
+                    val count = titlePaint.breakText(titleRemaining, true, contentWidth, null).coerceAtLeast(1)
+                    ensureSpace(27f)
+                    page.canvas.drawText(titleRemaining.substring(0, count), margin, y, titlePaint)
+                    titleRemaining = titleRemaining.substring(count)
+                    y += 25f
+                }
+                ensureSpace(25f)
                 page.canvas.drawText(tool.title, margin, y, bodyPaint)
                 y += 28f
-                for (paragraph in paragraphs) {
+
+                for (paragraph in body.split('\n')) {
                     var remaining = paragraph
-                    if (remaining.isEmpty()) y += 17f
+                    if (remaining.isEmpty()) {
+                        ensureSpace(17f)
+                        y += 17f
+                    }
                     while (remaining.isNotEmpty()) {
-                        if (y > pageHeight - 55f) {
-                            drawFooter(page, pageNumber)
-                            document.finishPage(page)
-                            pageNumber++
-                            page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-                            y = 60f
-                        }
-                        val availableWidth = pageWidth - (margin * 2)
-                        val count = bodyPaint.breakText(remaining, true, availableWidth, null).coerceAtLeast(1)
+                        ensureSpace(17f)
+                        val count = bodyPaint.breakText(remaining, true, contentWidth, null).coerceAtLeast(1)
                         page.canvas.drawText(remaining.substring(0, count), margin, y, bodyPaint)
                         remaining = remaining.substring(count)
                         y += 17f
                     }
                 }
+
                 drawFooter(page, pageNumber)
                 document.finishPage(page)
                 val output = context.contentResolver.openOutputStream(uri)
