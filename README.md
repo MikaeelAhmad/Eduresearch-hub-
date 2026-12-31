@@ -23,34 +23,37 @@ An Android-first educational AI and research studio.
 9. AI Image Creator
 10. Video Script Creator
 
-## Development principles
+## Implemented foundation features
+
+- Dashboard with search across all ten tools.
+- Light and dark appearance modes, with the selected theme saved locally.
+- Dedicated editable workspace for each tool.
+- Local draft persistence on the Android device.
+- My Projects: open, rename, duplicate, search, sort, share as text, and delete with confirmation.
+- Scrollable project list and compact overflow menu for project actions.
+- Native Android PDF export through the system document picker, with basic pagination and page footer.
+- GitHub Actions workflow that builds a debug APK on pushes and pull requests.
+
+## Development and safety principles
 
 - No fabricated AI outputs, research sources, Qur'an verses, or Hadith references.
-- No fake or non-functional controls.
-- Protect API keys and user data.
+- No fake or non-functional AI controls.
+- Provider credentials must never be embedded in the APK.
+- User data should remain private and local unless a secure cloud feature is deliberately added.
+- Free-first: no paid service or subscription without explicit approval.
 - Test on real Android devices, including low-memory and offline scenarios.
-
-## Build
-
-The Android Gradle project and GitHub Actions workflow are now in place.
-
-## Current foundation features
-
-- Material 3-inspired navy and gold dashboard.
-- Search across the ten studio tools.
-- Light and dark appearance switch.
-- Tool workspaces with editable titles and content.
-- Local draft storage on the Android device using private app preferences.
-- My Projects screen with open, edit, and delete actions.
-- GitHub Actions debug APK build workflow.
 
 ## Current limitations
 
-- AI generation is not connected yet. No tool displays simulated AI results.
-- Research browsing, citations, image generation, and provider calls are not active yet.
-- Local drafts are stored only on the device; cloud sync and export are future phases.
-- A successful CI build of the initial Android foundation has been recorded. Later changes are being built and must pass CI before release.
+- The ten tool workspaces are currently editable local workspaces, not connected AI services.
+- AI text generation, live research and source verification, image generation, and video generation are not implemented.
+- Authentication, cloud sync, and multi-device backup are not implemented.
+- Local drafts currently use private app preferences; database migration and robust backup/restore remain future work.
+- PDF export is implemented for the current workspace. Final document layout, long-document edge cases, and Hausa typography still need device testing.
+- The current APK is a debug build for testing, not a signed production release.
 
-## Build
+## Build and download
 
-GitHub Actions runs `:app:assembleDebug` on pushes to `main`. Open the Actions tab to inspect the latest run and download its debug APK artifact when available.
+The Android project uses Gradle Kotlin DSL and JDK 17. GitHub Actions runs `gradle :app:assembleDebug` and uploads an artifact named `eduresearch-hub-debug-apk`.
+
+Open the [GitHub Actions runs](https://github.com/MikaeelAhmad/Eduresearch-hub-/actions) to inspect build results and download APK artifacts. The latest successful build should be selected for the newest debug APK.
