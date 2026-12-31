@@ -123,6 +123,15 @@ private fun EdureSearchApp() {
                     onDelete = { draft ->
                         drafts = drafts.filterNot { it.id == draft.id }
                         storeDrafts(context, drafts)
+                    },
+                    onDuplicate = { draft ->
+                        val copy = draft.copy(
+                            id = System.currentTimeMillis(),
+                            title = draft.title + " (Copy)",
+                            updatedAt = System.currentTimeMillis()
+                        )
+                        drafts = (listOf(copy) + drafts).sortedByDescending { it.updatedAt }
+                        storeDrafts(context, drafts)
                     }
                 )
                 else -> Dashboard(
@@ -369,7 +378,8 @@ private fun ProjectsScreen(
     drafts: List<SavedDraft>,
     onBack: () -> Unit,
     onOpen: (SavedDraft) -> Unit,
-    onDelete: (SavedDraft) -> Unit
+    onDelete: (SavedDraft) -> Unit,
+    onDuplicate: (SavedDraft) -> Unit
 ) {
     Column(Modifier.fillMaxSize().background(Canvas).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -400,6 +410,9 @@ private fun ProjectsScreen(
                                 Text(draft.title, color = Ink, fontWeight = FontWeight.SemiBold)
                                 Text(draft.tool, color = Muted, fontSize = 11.sp)
                                 Text(draft.body.take(75).ifBlank { "Empty draft" }, color = Muted, fontSize = 11.sp, maxLines = 2)
+                            }
+                            IconButton(onClick = { onDuplicate(draft) }) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate project", tint = Navy)
                             }
                             IconButton(onClick = { onDelete(draft) }) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = "Delete project", tint = Color(0xFFB54747))
