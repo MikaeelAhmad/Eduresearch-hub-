@@ -1,0 +1,31 @@
+package com.eduresearchhub.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class DraftValidationTest {
+    @Test
+    fun acceptsValidProject() {
+        assertNull(validateImportedDraft(1L, "Hausa Translator", "Fassara", "Sannu ƙ, ɗ, ɓ"))
+    }
+
+    @Test
+    fun rejectsNonPositiveIds() {
+        assertEquals("Project ID must be positive", validateImportedDraft(0L, "Tool", "Title", "Body"))
+        assertEquals("Project ID must be positive", validateImportedDraft(-1L, "Tool", "Title", "Body"))
+    }
+
+    @Test
+    fun rejectsBlankOrOversizedToolAndTitle() {
+        assertEquals("Project tool is invalid", validateImportedDraft(1L, " ", "Title", "Body"))
+        assertEquals("Project tool is invalid", validateImportedDraft(1L, "t".repeat(121), "Title", "Body"))
+        assertEquals("Project title is invalid", validateImportedDraft(1L, "Tool", " ", "Body"))
+        assertEquals("Project title is invalid", validateImportedDraft(1L, "Tool", "x".repeat(301), "Body"))
+    }
+
+    @Test
+    fun rejectsOversizedContent() {
+        assertEquals("Project content is too large", validateImportedDraft(1L, "Tool", "Title", "x".repeat(1_000_001)))
+    }
+}
