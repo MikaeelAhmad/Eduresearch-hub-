@@ -7,7 +7,7 @@ const corsHeaders = {
 const allowedTools = new Set([
   "AI Article Writer", "Research Assistant", "Book Creator", "Hausa Translator",
   "Lesson Creator", "Quiz Generator", "Islamic Knowledge", "Social Media Content",
-  "AI Image Creator", "Video Script Creator",
+  "AI Image Creator", "Video Script Creator", "Chat Assistant",
 ]);
 
 function json(status: number, payload: unknown) {
