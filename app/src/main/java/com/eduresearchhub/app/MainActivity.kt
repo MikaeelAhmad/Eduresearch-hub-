@@ -43,7 +43,7 @@ private val Ink = Color(0xFF172238)
 private val Muted = Color(0xFF6D7788)
 
 data class StudioTool(val title: String, val subtitle: String, val icon: ImageVector, val description: String)
-data class SavedDraft(val id: Long, val tool: String, val title: String, val body: String, val updatedAt: Long)
+data class SavedDraft(val id: Long, val tool: String, val title: String, val body: String, val updatedAt: Long, val favorite: Boolean = false)
 
 private data class WorkspaceTemplate(val name: String, val content: String)
 
@@ -144,7 +144,7 @@ private fun storeDrafts(context: Context, drafts: List<SavedDraft>) {
     val array = JSONArray()
     drafts.forEach { draft ->
         array.put(JSONObject().put("id", draft.id).put("tool", draft.tool)
-            .put("title", draft.title).put("body", draft.body).put("updatedAt", draft.updatedAt))
+            .put("title", draft.title).put("body", draft.body).put("updatedAt", draft.updatedAt).put("favorite", draft.favorite))
     }
     context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
         .edit().putString("drafts", array.toString()).apply()
@@ -202,6 +202,12 @@ private fun EdureSearchApp() {
                     },
                     onDelete = { draft ->
                         drafts = drafts.filterNot { it.id == draft.id }
+                        storeDrafts(context, drafts)
+                    },
+                    onToggleFavorite = { draft ->
+                        drafts = drafts.map { item ->
+                            if (item.id == draft.id) item.copy(favorite = !item.favorite, updatedAt = System.currentTimeMillis()) else item
+                        }
                         storeDrafts(context, drafts)
                     },
                     onDuplicate = { draft ->
@@ -629,12 +635,14 @@ private fun ProjectsScreen(
     onRename: (SavedDraft, String) -> Unit,
     onDelete: (SavedDraft) -> Unit,
     onDuplicate: (SavedDraft) -> Unit,
+    onToggleFavorite: (SavedDraft) -> Unit,
     onImport: (List<SavedDraft>) -> Unit,
     darkMode: Boolean
 ) {
     var searchText by remember { mutableStateOf("") }
     var oldestFirst by remember { mutableStateOf(false) }
     var selectedToolFilter by remember { mutableStateOf("All tools") }
+    var favoritesOnly by remember { mutableStateOf(false) }
     var showToolFilter by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<SavedDraft?>(null) }
     var pendingRename by remember { mutableStateOf<SavedDraft?>(null) }
@@ -647,7 +655,7 @@ private fun ProjectsScreen(
                 val array = JSONArray()
                 drafts.forEach { item ->
                     array.put(JSONObject().put("id", item.id).put("tool", item.tool)
-                        .put("title", item.title).put("body", item.body).put("updatedAt", item.updatedAt))
+                        .put("title", item.title).put("body", item.body).put("updatedAt", item.updatedAt).put("favorite", item.favorite))
                 }
                 root.put("projects", array)
                 context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(root.toString(2)) }
@@ -679,7 +687,7 @@ private fun ProjectsScreen(
                     if (id <= 0L || tool.isBlank() || title.isBlank() || body.length > 1_000_000) {
                         throw IllegalArgumentException("Backup contains invalid project data")
                     }
-                    SavedDraft(id, tool, title, body, item.optLong("updatedAt", System.currentTimeMillis()))
+                    SavedDraft(id, tool, title, body, item.optLong("updatedAt", System.currentTimeMillis()), item.optBoolean("favorite", false))
                 }
                 onImport(imported)
                 Toast.makeText(context, "${imported.size} project(s) restored", Toast.LENGTH_SHORT).show()
@@ -690,7 +698,7 @@ private fun ProjectsScreen(
     }
     val availableTools = listOf("All tools") + drafts.map { it.tool }.distinct().sorted()
     val visibleDrafts = drafts.filter {
-        (selectedToolFilter == "All tools" || it.tool == selectedToolFilter) &&
+        (!favoritesOnly || it.favorite) && (selectedToolFilter == "All tools" || it.tool == selectedToolFilter) &&
             (it.title.contains(searchText, ignoreCase = true) ||
                 it.tool.contains(searchText, ignoreCase = true) ||
                 it.body.contains(searchText, ignoreCase = true))
@@ -755,7 +763,14 @@ private fun ProjectsScreen(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text("Showing ${visibleDrafts.size} of ${drafts.size} projects • ${selectedToolFilter}", color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 11.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Showing ${visibleDrafts.size} of ${drafts.size} projects • ${selectedToolFilter}", color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = { favoritesOnly = !favoritesOnly }) {
+                    Icon(if (favoritesOnly) Icons.Default.Star else Icons.Default.StarBorder, contentDescription = null, tint = Gold, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (favoritesOnly) "Favourites" else "All", fontSize = 11.sp)
+                }
+            }
             Spacer(Modifier.height(14.dp))
         }
         if (drafts.isEmpty()) {
@@ -777,7 +792,10 @@ private fun ProjectsScreen(
                             Icon(Icons.Default.Description, contentDescription = null, tint = Gold)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f).clickable { onOpen(draft) }) {
-                                Text(draft.title, color = if (darkMode) Color.White else Ink, fontWeight = FontWeight.SemiBold)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(draft.title, color = if (darkMode) Color.White else Ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                    if (draft.favorite) Icon(Icons.Default.Star, contentDescription = "Favourite", tint = Gold, modifier = Modifier.size(15.dp))
+                                }
                                 Text(draft.tool, color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 11.sp)
                                 val projectWords = draft.body.trim().split(Regex("\\s+")).count { it.isNotBlank() }
                                 val updatedLabel = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(draft.updatedAt))
@@ -790,6 +808,11 @@ private fun ProjectsScreen(
                                     Icon(Icons.Default.MoreVert, contentDescription = "Project actions", tint = if (darkMode) Gold else Navy)
                                 }
                                 DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(if (draft.favorite) "Remove from favourites" else "Add to favourites") },
+                                        leadingIcon = { Icon(if (draft.favorite) Icons.Default.Star else Icons.Default.StarBorder, contentDescription = null) },
+                                        onClick = { showActions = false; onToggleFavorite(draft) }
+                                    )
                                     DropdownMenuItem(
                                         text = { Text("Rename") },
                                         leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
