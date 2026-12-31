@@ -2,6 +2,7 @@ package com.eduresearchhub.app
 
 import android.content.Context
 import android.content.Intent
+import java.io.ByteArrayOutputStream
 import android.os.Bundle
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -785,9 +786,19 @@ private fun ProjectsScreen(
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
-                val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                    ?: throw IllegalStateException("Unable to read backup file")
-                if (json.length > 5_000_000) throw IllegalArgumentException("Backup file is too large")
+                val json = context.contentResolver.openInputStream(uri)?.use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var totalBytes = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        totalBytes += count
+                        if (totalBytes > 5_000_000) throw IllegalArgumentException("Backup file is too large")
+                        output.write(buffer, 0, count)
+                    }
+                    output.toString("UTF-8")
+                } ?: throw IllegalStateException("Unable to read backup file")
                 val root = JSONObject(json)
                 if (root.optString("format") != "eduresearchhub-backup" || root.optInt("version") != 1) {
                     throw IllegalArgumentException("This is not a supported EdureSearch Hub backup")
