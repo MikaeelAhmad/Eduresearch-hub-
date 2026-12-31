@@ -36,3 +36,22 @@ internal fun isValidStoredDraftRecord(
         updatedAt >= 0L &&
         id !in existingIds
 }
+
+
+/**
+ * Validates a backup record without silently truncating malformed fields.
+ * Duplicate IDs and negative timestamps are rejected before a restore is merged.
+ */
+internal fun validateBackupDraftRecord(
+    id: Long,
+    tool: String,
+    title: String,
+    body: String,
+    updatedAt: Long,
+    existingIds: Set<Long>
+): String? {
+    return validateImportedDraft(id, tool, title, body)
+        ?: if (updatedAt < 0L) "Project timestamp is invalid"
+        else if (id in existingIds) "Project ID is duplicated"
+        else null
+}
