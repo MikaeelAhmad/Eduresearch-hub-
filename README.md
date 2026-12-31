@@ -29,11 +29,12 @@ An Android-first educational AI and research studio.
 - Light and dark appearance modes, with the selected theme saved locally.
 - Dedicated editable workspace for each tool, with three structured starter templates per tool.
 - Export current workspace as PDF or plain text (TXT).
-- Local draft persistence on the Android device.
+- Local draft persistence on the Android device, including saved favourite status across app restarts.
 - My Projects: open, rename, duplicate, favourite/unfavourite, filter by tool or favourites, search, sort, share as text, and delete with confirmation.
 - Scrollable project list and compact overflow menu for project actions.
 - Local JSON backup and restore through Android document pickers; restore merges projects without deleting existing local work.
-- Native Android PDF export through the system document picker, with basic pagination and page footer.
+- Native Android PDF export through the system document picker, with basic pagination, page footer, and guaranteed document cleanup after export attempts.
+- Clear-all action when project search and filters return no matches.
 - Branded navy-and-gold Android launcher icon.
 - GitHub Actions workflows that build and publish test debug APK releases.
 
