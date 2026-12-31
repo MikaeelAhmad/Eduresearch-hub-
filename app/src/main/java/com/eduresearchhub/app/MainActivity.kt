@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.widget.Toast
+import java.text.DateFormat
+import java.util.Date
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -563,6 +565,13 @@ private fun ProjectsScreen(
                 onValueChange = { searchText = it },
                 placeholder = { Text("Search saved projects…") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchText.isNotEmpty()) {
+                        IconButton(onClick = { searchText = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear search")
+                        }
+                    }
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.weight(1f),
@@ -600,6 +609,9 @@ private fun ProjectsScreen(
                             Column(Modifier.weight(1f).clickable { onOpen(draft) }) {
                                 Text(draft.title, color = if (darkMode) Color.White else Ink, fontWeight = FontWeight.SemiBold)
                                 Text(draft.tool, color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 11.sp)
+                                val projectWords = draft.body.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+                                val updatedLabel = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(draft.updatedAt))
+                                Text("$projectWords words  •  Updated $updatedLabel", color = Muted, fontSize = 10.sp)
                                 Text(draft.body.take(75).ifBlank { "Empty draft" }, color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 11.sp, maxLines = 2)
                             }
                             var showActions by remember(draft.id) { mutableStateOf(false) }
