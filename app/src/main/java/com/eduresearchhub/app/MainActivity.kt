@@ -480,24 +480,41 @@ private fun ProjectsScreen(
                                 Text(draft.tool, color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 11.sp)
                                 Text(draft.body.take(75).ifBlank { "Empty draft" }, color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 11.sp, maxLines = 2)
                             }
-                            IconButton(onClick = { pendingRename = draft; renameTitle = draft.title }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Rename project", tint = if (darkMode) Gold else Navy)
-                            }
-                            IconButton(onClick = { onDuplicate(draft) }) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate project", tint = if (darkMode) Gold else Navy)
-                            }
-                            IconButton(onClick = {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, draft.title)
-                                    putExtra(Intent.EXTRA_TEXT, "${draft.title}\n${draft.tool}\n\n${draft.body}")
+                            var showActions by remember(draft.id) { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick = { showActions = true }) {
+                                    Icon(Icons.Default.MoreVert, contentDescription = "Project actions", tint = if (darkMode) Gold else Navy)
                                 }
-                                context.startActivity(Intent.createChooser(shareIntent, "Share project"))
-                            }) {
-                                Icon(Icons.Default.Share, contentDescription = "Share project", tint = if (darkMode) Gold else Navy)
-                            }
-                            IconButton(onClick = { pendingDelete = draft }) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete project", tint = Color(0xFFB54747))
+                                DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Rename") },
+                                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                                        onClick = { showActions = false; pendingRename = draft; renameTitle = draft.title }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Duplicate") },
+                                        leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                                        onClick = { showActions = false; onDuplicate(draft) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Share") },
+                                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                                        onClick = {
+                                            showActions = false
+                                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_SUBJECT, draft.title)
+                                                putExtra(Intent.EXTRA_TEXT, "${draft.title}\n${draft.tool}\n\n${draft.body}")
+                                            }
+                                            context.startActivity(Intent.createChooser(shareIntent, "Share project"))
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Delete", color = Color(0xFFB54747)) },
+                                        leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = Color(0xFFB54747)) },
+                                        onClick = { showActions = false; pendingDelete = draft }
+                                    )
+                                }
                             }
                         }
                     }
