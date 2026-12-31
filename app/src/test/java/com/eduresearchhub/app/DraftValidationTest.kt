@@ -6,6 +6,14 @@ import org.junit.Test
 
 class DraftValidationTest {
     @Test
+    fun duplicateProjectTitleAlwaysFitsTheStorageLimit() {
+        assertEquals("My project (Copy)", duplicateProjectTitle("My project"))
+        assertEquals(300, duplicateProjectTitle("x".repeat(300)).length)
+        assertEquals(" (Copy)", duplicateProjectTitle("   "))
+    }
+
+
+    @Test
     fun validatesProjectRenameTitles() {
         assertEquals(null, validateProjectTitle("My project"))
         assertEquals(null, validateProjectTitle("  My project  "))

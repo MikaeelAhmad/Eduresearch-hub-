@@ -92,3 +92,10 @@ internal fun validateProjectTitle(title: String): String? = when {
     title.trim().length > 300 -> "Project title must be 300 characters or fewer"
     else -> null
 }
+
+
+/** Creates a valid duplicate title without exceeding the persisted 300-character limit. */
+internal fun duplicateProjectTitle(original: String): String {
+    val suffix = " (Copy)"
+    return original.trim().take(300 - suffix.length) + suffix
+}

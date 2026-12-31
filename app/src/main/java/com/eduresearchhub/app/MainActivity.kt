@@ -274,7 +274,7 @@ private fun EdureSearchApp() {
                     onDuplicate = { draft ->
                         val copy = draft.copy(
                             id = nextAvailableDraftId(drafts.map { it.id }.toMutableSet()),
-                            title = draft.title + " (Copy)",
+                            title = duplicateProjectTitle(draft.title),
                             updatedAt = System.currentTimeMillis()
                         )
                         val updated = (listOf(copy) + drafts).sortedByDescending { it.updatedAt }
