@@ -75,6 +75,12 @@ private fun loadDrafts(context: Context): List<SavedDraft> {
     } catch (_: Exception) { emptyList() }
 }
 
+private fun nextAvailableDraftId(usedIds: MutableSet<Long>): Long {
+    var candidate = System.currentTimeMillis().coerceAtLeast(1L)
+    while (!usedIds.add(candidate)) candidate++
+    return candidate
+}
+
 private fun storeDrafts(context: Context, drafts: List<SavedDraft>) {
     val array = JSONArray()
     drafts.forEach { draft ->
@@ -107,7 +113,8 @@ private fun EdureSearchApp() {
                     darkMode = darkMode,
                     onSave = { title, body ->
                         val current = drafts.firstOrNull { it.id == selectedDraftId }
-                        val item = SavedDraft(current?.id ?: System.currentTimeMillis(), selectedTool!!.title,
+                        val itemId = current?.id ?: nextAvailableDraftId(drafts.map { it.id }.toMutableSet())
+                        val item = SavedDraft(itemId, selectedTool!!.title,
                             title.ifBlank { selectedTool!!.title }, body, System.currentTimeMillis())
                         drafts = (listOf(item) + drafts.filterNot { it.id == item.id }).sortedByDescending { it.updatedAt }
                         storeDrafts(context, drafts)
@@ -136,7 +143,7 @@ private fun EdureSearchApp() {
                     },
                     onDuplicate = { draft ->
                         val copy = draft.copy(
-                            id = System.currentTimeMillis(),
+                            id = nextAvailableDraftId(drafts.map { it.id }.toMutableSet()),
                             title = draft.title + " (Copy)",
                             updatedAt = System.currentTimeMillis()
                         )
@@ -144,9 +151,10 @@ private fun EdureSearchApp() {
                         storeDrafts(context, drafts)
                     },
                     onImport = { imported ->
-                        val existingIds = drafts.map { it.id }.toSet()
+                        val usedIds = drafts.map { it.id }.toMutableSet()
                         val safeImported = imported.map { item ->
-                            if (item.id in existingIds) item.copy(id = System.nanoTime() + item.id) else item
+                            if (usedIds.add(item.id)) item
+                            else item.copy(id = nextAvailableDraftId(usedIds))
                         }
                         drafts = (safeImported + drafts).sortedByDescending { it.updatedAt }
                         storeDrafts(context, drafts)
