@@ -268,12 +268,16 @@ private fun Dashboard(
     val filtered = studioTools.filter {
         it.title.contains(query, ignoreCase = true) || it.subtitle.contains(query, ignoreCase = true)
     }
+    var showAbout by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(22.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("EDURESEARCH HUB", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text("Digital AI Studio", color = if (darkMode) Color.White else Navy, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            IconButton(onClick = { showAbout = true }) {
+                Icon(Icons.Default.Info, contentDescription = "About EdureSearch Hub", tint = if (darkMode) Gold else Navy)
             }
             Surface(shape = RoundedCornerShape(14.dp), color = Navy) {
                 Icon(Icons.Default.AutoAwesome, contentDescription = "Studio mark", tint = Gold, modifier = Modifier.padding(13.dp).size(25.dp))
@@ -376,6 +380,23 @@ private fun Dashboard(
         Spacer(Modifier.height(24.dp))
         Text("EDURESEARCH HUB  •  LEARN. RESEARCH. CREATE.", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
+    }
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            title = { Text("About EdureSearch Hub") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Digital AI Studio  •  Version 0.2.1", fontWeight = FontWeight.SemiBold)
+                    Text("A local-first educational writing, learning and research workspace.")
+                    Text("Currently available: ten editable workspaces, local projects, templates, PDF/TXT export, JSON backup and restore.")
+                    Text("Not yet connected: AI generation, live web research, image/video generation, user accounts and cloud sync.")
+                    Text("Your saved drafts remain in this app's private local storage unless you export or share them. Uninstalling the app may erase local drafts; keep a backup.")
+                    Text("No paid service is activated by this test build.")
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAbout = false }) { Text("Close") } }
+        )
     }
 }
 
