@@ -477,10 +477,10 @@ private fun Dashboard(
             title = { Text("About EdureSearch Hub") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Digital AI Studio  •  Version 0.2.3", fontWeight = FontWeight.SemiBold)
+                    Text("Digital AI Studio  •  Version 0.3.0", fontWeight = FontWeight.SemiBold)
                     Text("A local-first educational writing, learning and research workspace.")
-                    Text("Currently available: ten editable workspaces, local projects, templates, PDF/TXT export, JSON backup and restore.")
-                    Text("Not yet connected: AI generation, live web research, image/video generation, user accounts and cloud sync.")
+                    Text("Currently available: ten workspaces, Room-based local projects with legacy migration, Crossref scholarly metadata search, templates, PDF/TXT export, JSON backup and restore.")
+                    Text("AI text generation and Hausa translation are wired to a configurable Supabase/Gemini backend but require owner setup. Research Assistant searches Crossref metadata and checks DOI records. Image generation, broad web search, user accounts and cloud sync remain incomplete.")
                     Text("Your saved drafts remain in this app's private local storage unless you export or share them. Uninstalling the app may erase local drafts; keep a backup.")
                     Text("If the local drafts record cannot be read, the app preserves a recovery copy before allowing new saves.")
                     Text("No paid service is activated by this test build.")
