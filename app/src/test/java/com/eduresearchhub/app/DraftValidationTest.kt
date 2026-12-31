@@ -101,4 +101,26 @@ class DraftValidationTest {
         assertEquals("Project tool is invalid", validateBackupDraftRecord(8L, "t".repeat(121), "Title", "Body", 10L, emptySet()))
         assertEquals("Project title is invalid", validateBackupDraftRecord(8L, "Tool", "x".repeat(301), "Body", 10L, emptySet()))
     }
+    @Test
+    fun acceptsValidDraftCollectionForStorage() {
+        val records = listOf(
+            SavedDraft(1L, "Book Creator", "Book", "Chapter", 10L),
+            SavedDraft(2L, "Lesson Creator", "Lesson", "Plan", 20L)
+        )
+        assertNull(validateDraftCollectionForStorage(records))
+    }
+
+    @Test
+    fun rejectsDuplicateIdsAndInvalidLocalFieldsBeforeSaving() {
+        val duplicateIds = listOf(
+            SavedDraft(1L, "Tool", "One", "Body", 10L),
+            SavedDraft(1L, "Tool", "Two", "Body", 20L)
+        )
+        assertEquals("Project ID is duplicated", validateDraftCollectionForStorage(duplicateIds))
+        val oversizedTitle = listOf(SavedDraft(2L, "Tool", "x".repeat(301), "Body", 10L))
+        assertEquals("Project title is invalid", validateDraftCollectionForStorage(oversizedTitle))
+        val negativeTimestamp = listOf(SavedDraft(3L, "Tool", "Title", "Body", -1L))
+        assertEquals("Project timestamp is invalid", validateDraftCollectionForStorage(negativeTimestamp))
+    }
+
 }

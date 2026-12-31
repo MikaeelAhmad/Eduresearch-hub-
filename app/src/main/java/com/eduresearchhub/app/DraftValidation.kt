@@ -69,3 +69,18 @@ internal fun canStoreDraftCollection(recordCount: Int, estimatedTextChars: Long)
 /** Conservative pre-allocation estimate for JSON strings, including worst-case escaping. */
 internal fun estimateDraftJsonChars(tool: String, title: String, body: String): Long =
     (tool.length.toLong() + title.length.toLong() + body.length.toLong()) * 6L + 256L
+
+
+/** Validates every record and enforces unique IDs before a local collection is saved. */
+internal fun validateDraftCollectionForStorage(records: List<SavedDraft>): String? {
+    if (records.size > MAX_LOCAL_DRAFT_RECORDS) return "Too many projects"
+    val ids = mutableSetOf<Long>()
+    for (record in records) {
+        val error = validateBackupDraftRecord(
+            record.id, record.tool, record.title, record.body, record.updatedAt, ids
+        )
+        if (error != null) return error
+        ids.add(record.id)
+    }
+    return null
+}

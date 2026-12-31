@@ -177,6 +177,11 @@ private fun loadDrafts(context: Context): List<SavedDraft> {
 }
 
 private fun storeDrafts(context: Context, drafts: List<SavedDraft>): Boolean {
+    val invalidRecord = validateDraftCollectionForStorage(drafts)
+    if (invalidRecord != null) {
+        Toast.makeText(context, "Cannot save project data: $invalidRecord.", Toast.LENGTH_LONG).show()
+        return false
+    }
     // Reserve the worst-case JSON escape expansion (\uXXXX) before allocating the JSON array.
     val estimatedJsonChars = drafts.sumOf {
         estimateDraftJsonChars(it.tool, it.title, it.body)
