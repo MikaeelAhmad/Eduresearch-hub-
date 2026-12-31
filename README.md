@@ -39,19 +39,20 @@ An Android-first educational AI and research studio.
 - Branded navy-and-gold Android launcher icon.
 - GitHub Actions runs Android lint, unit tests and debug APK packaging.
 
-## AI backend (requires setup; not live until deployed)
+## AI backend (code integrated; owner setup still required)
 
-A secure Supabase Edge Function is provided at `supabase/functions/ai-generate/index.ts`. It keeps the Gemini API key on the server, requires a Supabase-verified signed-in session, validates tool/prompt inputs, applies tool-specific instructions for Hausa translation, research and Islamic content, limits output tokens, and returns provider errors without fabricating results.
+The Android app and `supabase/functions/ai-generate/index.ts` are connected in code. The app can create a Supabase anonymous guest session and call the protected Edge Function from any text workspace. AI is **not active** until the project owner completes the server setup below.
 
-To activate it:
-1. Create or select a Supabase project on the Free plan.
-2. Enable the Anonymous Sign-ins provider if the app is to retain guest-first use; the app still needs a Supabase session integration before it can call this function.
-3. Set the server secrets `GEMINI_API_KEY` and `GEMINI_MODEL` in Supabase. Obtain the key from Google AI Studio. Never put it in Android source, Gradle constants, or the APK.
-4. Deploy with the Supabase CLI: `supabase functions deploy ai-generate`.
-5. Configure the Android app with the Supabase project URL and public anon key, then implement anonymous session creation and the function call. The anon key is public by design; the Gemini key is not.
-6. Confirm the Gemini project is actually eligible for Free Tier and inspect its quotas before enabling requests. No billing should be linked or enabled for this project without explicit approval.
+1. Create or select a Supabase project and check its current Free-plan limits. Do not enable billing or paid add-ons without explicit approval.
+2. In Supabase Dashboard → Authentication → Sign In / Providers, enable **Anonymous Sign-Ins**.
+3. In Supabase Dashboard → Edge Functions → Secrets, add:
+   - `GEMINI_API_KEY`: the secret generated in Google AI Studio. Keep it in Supabase only; never paste it into ChatGPT, Android source, Gradle files, GitHub, or the APK.
+   - `GEMINI_MODEL`: a model identifier currently available to your Google AI Studio project. Check the model's current Free Tier eligibility and quota first; model availability and free limits can change.
+4. Deploy the function from a trusted computer or cloud development environment with the Supabase CLI installed and authenticated: `supabase functions deploy ai-generate --project-ref YOUR_PROJECT_REF`. Do not put secrets in the deploy command or commit them to Git.
+5. In the installed app, open a text workspace, tap **Generate with AI** (or **Translate with AI**), and enter the Supabase Project URL and public anon/publishable key. These are public client settings, not the Gemini secret.
+6. Test one short English generation and one Hausa translation. If the app reports a configuration, permission, or quota error, check the Supabase function logs and provider quota. Never treat a failed request as a generated answer.
 
-The Edge Function source and Android client are now connected in code. In a fresh app install, open any text workspace and tap Generate with AI; enter the Supabase project URL and public anon/publishable key when prompted. The app creates a guest Supabase Auth session and invokes the protected function. This is not live until the owner deploys the function, enables anonymous sign-ins, configures GEMINI_API_KEY and GEMINI_MODEL as server secrets, and enters the public project settings. No Gemini key belongs in the APK. The app keeps the guest access token in private app preferences for the current installation; clearing app data signs the guest out.
+Security notes: the function expects Supabase gateway JWT verification to remain enabled; it validates tool and prompt sizes and keeps provider credentials server-side. The current in-memory request limiter is best-effort and resets when an Edge Function instance restarts, so it is not a durable production abuse-control system. The app stores its guest access token in private app preferences; clearing app data signs the guest out.
 
 ## Development and safety principles
 
