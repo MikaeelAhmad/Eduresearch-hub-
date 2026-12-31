@@ -634,6 +634,8 @@ private fun ProjectsScreen(
 ) {
     var searchText by remember { mutableStateOf("") }
     var oldestFirst by remember { mutableStateOf(false) }
+    var selectedToolFilter by remember { mutableStateOf("All tools") }
+    var showToolFilter by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<SavedDraft?>(null) }
     var pendingRename by remember { mutableStateOf<SavedDraft?>(null) }
     var renameTitle by remember { mutableStateOf("") }
@@ -686,10 +688,12 @@ private fun ProjectsScreen(
             }
         }
     }
+    val availableTools = listOf("All tools") + drafts.map { it.tool }.distinct().sorted()
     val visibleDrafts = drafts.filter {
-        it.title.contains(searchText, ignoreCase = true) ||
-            it.tool.contains(searchText, ignoreCase = true) ||
-            it.body.contains(searchText, ignoreCase = true)
+        (selectedToolFilter == "All tools" || it.tool == selectedToolFilter) &&
+            (it.title.contains(searchText, ignoreCase = true) ||
+                it.tool.contains(searchText, ignoreCase = true) ||
+                it.body.contains(searchText, ignoreCase = true))
     }.let { matches ->
         if (oldestFirst) matches.sortedBy { it.updatedAt } else matches.sortedByDescending { it.updatedAt }
     }
@@ -736,7 +740,22 @@ private fun ProjectsScreen(
                         tint = if (darkMode) Gold else Navy
                     )
                 }
+                Box {
+                    IconButton(onClick = { showToolFilter = true }) {
+                        Icon(Icons.Default.FilterList, contentDescription = "Filter by tool", tint = if (darkMode) Gold else Navy)
+                    }
+                    DropdownMenu(expanded = showToolFilter, onDismissRequest = { showToolFilter = false }) {
+                        availableTools.forEach { toolName ->
+                            DropdownMenuItem(
+                                text = { Text(toolName) },
+                                onClick = { selectedToolFilter = toolName; showToolFilter = false }
+                            )
+                        }
+                    }
+                }
             }
+            Spacer(Modifier.height(8.dp))
+            Text("Showing ${visibleDrafts.size} of ${drafts.size} projects • ${selectedToolFilter}", color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 11.sp)
             Spacer(Modifier.height(14.dp))
         }
         if (drafts.isEmpty()) {
