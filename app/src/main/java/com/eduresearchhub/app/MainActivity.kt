@@ -416,7 +416,7 @@ private fun ToolWorkspace(
                 val output = context.contentResolver.openOutputStream(uri)
                     ?: throw IllegalStateException("Unable to open selected file")
                 output.bufferedWriter(Charsets.UTF_8).use {
-                    it.write((title.ifBlank { tool.title }) + "\\n" + tool.title + "\\n\\n" + body)
+                    it.write((title.ifBlank { tool.title }) + "\n" + tool.title + "\n\n" + body)
                 }
                 Toast.makeText(context, "Text document exported.", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {
@@ -576,7 +576,7 @@ private fun ToolWorkspace(
                     templatesFor(tool.title).forEach { template ->
                         OutlinedButton(
                             onClick = {
-                                body = if (body.isBlank()) template.content else body.trimEnd() + "\\n\\n" + template.content
+                                body = if (body.isBlank()) template.content else body.trimEnd() + "\n\n" + template.content
                                 saved = false
                                 showTemplatePicker = false
                             },
