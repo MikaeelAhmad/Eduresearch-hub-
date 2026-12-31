@@ -58,4 +58,21 @@ class DraftValidationTest {
         assertEquals(false, isLocalDraftPayloadWithinLimits(100, 10_001))
         assertEquals(false, isLocalDraftPayloadWithinLimits(-1, 1))
     }
+
+    @Test
+    fun acceptsValidBackupRecord() {
+        assertNull(validateBackupDraftRecord(8L, "Book Creator", "My Book", "Chapter", 500L, setOf(1L, 2L)))
+    }
+
+    @Test
+    fun rejectsInvalidBackupTimestampAndDuplicateIds() {
+        assertEquals("Project timestamp is invalid", validateBackupDraftRecord(8L, "Tool", "Title", "Body", -1L, emptySet()))
+        assertEquals("Project ID is duplicated", validateBackupDraftRecord(8L, "Tool", "Title", "Body", 10L, setOf(8L)))
+    }
+
+    @Test
+    fun rejectsOversizedBackupFieldsInsteadOfTruncating() {
+        assertEquals("Project tool is invalid", validateBackupDraftRecord(8L, "t".repeat(121), "Title", "Body", 10L, emptySet()))
+        assertEquals("Project title is invalid", validateBackupDraftRecord(8L, "Tool", "x".repeat(301), "Body", 10L, emptySet()))
+    }
 }
