@@ -30,38 +30,48 @@ An Android-first educational AI and research studio.
 - Light and dark appearance modes, with the selected theme saved locally.
 - Dedicated editable workspace for each tool, with three structured starter templates per tool.
 - Export current workspace as PDF or plain text (TXT).
-- Local draft persistence on the Android device, including saved favourite status across app restarts. Save operations now check collection and conservative worst-case JSON escaping size before serializing, then enforce the final JSON size and confirm the synchronous preference write. UI state changes are committed only after storage succeeds, so failed writes do not make unsaved changes appear saved.
-- Recovery safeguard: if the local drafts JSON cannot be read, its raw contents are preserved in a separate private preference before the app accepts later saves. Local loading also rejects payloads over 5,000,000 characters or 10,000 records and preserves the original payload for export rather than parsing an oversized collection.
-- My Projects: open, rename (with a 300-character title limit and live character count), duplicate, favourite/unfavourite, filter by tool or favourites, search, sort, share as text, and delete with confirmation.
-- Scrollable project list and compact overflow menu for project actions.
-- Local JSON backup and restore through Android document pickers; restore reads at most 5,000,000 bytes, merges projects without deleting existing local work, validates each record and the combined 10,000-project cap.
-- Automated unit tests for collision-safe project IDs, project-title validation, and backup-import/local-storage validation, executed by GitHub Actions before APK packaging.
-- Native Android PDF export through the system document picker, with word-aware line wrapping (falling back to splitting very long unbroken words), wrapped titles, page-boundary checks for blank lines and body text, page footers, and guaranteed document cleanup after export attempts.
-- Unit tests for PDF text line-break handling, including whitespace boundaries, long words, and empty or short inputs.
-- Clear-all action when project search and filters return no matches.
-- Branded navy-and-gold Android launcher icon, including adaptive and round icon resources for modern Android launchers.
-- GitHub Actions builds the debug APK on source changes. APK releases are published only for version tags (`v*`) or when manually started, avoiding duplicate release builds on every commit.
+- Saved projects use Room SQLite. On first launch after upgrade, the app imports valid legacy preference records transactionally, verifies every saved field, and only then marks migration complete. The original preference JSON remains intact as a recovery source.
+- My Projects: open, rename, duplicate, favourite/unfavourite, filter by tool or favourites, search, sort, share as text, and delete with confirmation.
+- Local JSON backup and restore through Android document pickers; restore validates imported records and merges without deleting existing work.
+- Automated unit tests for project validation and PDF line wrapping, run by GitHub Actions.
+- Native Android PDF export with word-aware wrapping, pagination, footers and cleanup.
+- Live scholarly search in Research Assistant using the public Crossref registry. Each returned DOI is checked against its Crossref record; the interface explains that this confirms metadata registration, not the truth of a paper's findings.
+- Branded navy-and-gold Android launcher icon.
+- GitHub Actions runs Android lint, unit tests and debug APK packaging.
+
+## AI backend (requires setup; not live until deployed)
+
+A secure Supabase Edge Function is provided at `supabase/functions/ai-generate/index.ts`. It keeps the Gemini API key on the server, requires a Supabase-verified signed-in session, validates tool/prompt inputs, applies tool-specific instructions for Hausa translation, research and Islamic content, limits output tokens, and returns provider errors without fabricating results.
+
+To activate it:
+1. Create or select a Supabase project on the Free plan.
+2. Enable the Anonymous Sign-ins provider if the app is to retain guest-first use; the app still needs a Supabase session integration before it can call this function.
+3. Set the server secrets `GEMINI_API_KEY` and `GEMINI_MODEL` in Supabase. Obtain the key from Google AI Studio. Never put it in Android source, Gradle constants, or the APK.
+4. Deploy with the Supabase CLI: `supabase functions deploy ai-generate`.
+5. Configure the Android app with the Supabase project URL and public anon key, then implement anonymous session creation and the function call. The anon key is public by design; the Gemini key is not.
+6. Confirm the Gemini project is actually eligible for Free Tier and inspect its quotas before enabling requests. No billing should be linked or enabled for this project without explicit approval.
+
+The Edge Function source is ready, but the function is not deployed and the Android AI button is not connected yet because no Supabase project/session credentials have been provided. This is deliberately not represented as working AI.
 
 ## Development and safety principles
 
 - No fabricated AI outputs, research sources, Qur'an verses, or Hadith references.
-- No fake or non-functional AI controls.
 - Provider credentials must never be embedded in the APK.
-- User data should remain private and local unless a secure cloud feature is deliberately added.
+- User data stays private and local unless a secure cloud feature is deliberately configured.
 - Free-first: no paid service or subscription without explicit approval.
 - Test on real Android devices, including low-memory and offline scenarios.
 
 ## Current limitations
 
-- The ten tool workspaces are currently editable local workspaces, not connected AI services.
-- AI text generation, live research and source verification, image generation, and video generation are not implemented.
-- Authentication, cloud sync, and multi-device backup are not implemented.
-- Saved projects now use a Room SQLite database. On first launch after upgrade, the app imports valid legacy preference records in a database transaction, checks stored row count and all fields, and only then marks migration complete. The original preference JSON is retained as a recovery source; malformed records are preserved by the recovery-copy safeguard. If migration verification fails, the app does not mark migration complete or discard the legacy copy. The About screen warns users that uninstalling may erase local drafts and recommends exporting backups. JSON backup/restore is implemented, but should still be tested with real user backups on multiple devices.
-- PDF export is implemented for the current workspace. Final document layout, long-document edge cases, and Hausa typography still need device testing.
-- The current APK is a debug build for testing, not a signed production release.
+- AI generation is not active until the Supabase function is deployed and Android session integration is configured.
+- Crossref search covers scholarly publication metadata, not all websites or full-text papers.
+- Crossref DOI verification confirms that the DOI/title record exists; it does not validate the paper's methods, conclusions or quality.
+- Authentication, cloud sync and multi-device backup are not implemented.
+- PDF typography, long-document edge cases and Hausa glyph rendering still need real-device testing.
+- The current APK is a debug build, not a signed production release.
 
 ## Build and download
 
-The Android project uses Gradle Kotlin DSL and JDK 17. GitHub Actions runs `gradle :app:assembleDebug` and uploads an artifact named `eduresearch-hub-debug-apk`.
+The Android project uses Gradle Kotlin DSL and JDK 17. GitHub Actions uploads an artifact named `eduresearch-hub-debug-apk`.
 
-Open the [GitHub Actions runs](https://github.com/MikaeelAhmad/Eduresearch-hub-/actions) to inspect CI builds and download APK artifacts. To publish a test release, run the Publish Android APK workflow manually or push a version tag such as `v0.2.3`.
+Open the [GitHub Actions runs](https://github.com/MikaeelAhmad/Eduresearch-hub-/actions) to inspect CI builds and download APK artifacts.

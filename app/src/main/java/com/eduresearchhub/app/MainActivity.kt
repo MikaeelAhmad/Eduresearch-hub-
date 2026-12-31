@@ -2,6 +2,7 @@ package com.eduresearchhub.app
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import java.io.ByteArrayOutputStream
 import android.os.Bundle
 import android.graphics.Paint
@@ -522,6 +523,11 @@ private fun ToolWorkspace(
     var saved by remember { mutableStateOf(false) }
     var showTemplatePicker by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
+    var researchQuery by remember { mutableStateOf("") }
+    var researchResults by remember { mutableStateOf(emptyList<ResearchSource>()) }
+    var researchLoading by remember { mutableStateOf(false) }
+    var researchError by remember { mutableStateOf<String?>(null) }
+    val researchScope = rememberCoroutineScope()
     val hasUnsavedChanges = title != savedTitle || body != savedBody
     val requestExit = {
         if (hasUnsavedChanges) showExitConfirmation = true else onBack()
@@ -646,6 +652,62 @@ private fun ToolWorkspace(
         Spacer(Modifier.height(18.dp))
         Text("Workspace", color = if (darkMode) Color.White else Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(tool.description, color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        if (tool.title == "Research Assistant") {
+            Spacer(Modifier.height(16.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = if (darkMode) NavySoft else Color.White)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("Live scholarly source search", fontWeight = FontWeight.Bold, color = if (darkMode) Color.White else Ink)
+                    Spacer(Modifier.height(5.dp))
+                    Text("Search Crossref's academic publication registry. DOI records are checked against Crossref before being labelled verified.", fontSize = 12.sp, color = Muted)
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = researchQuery, onValueChange = { researchQuery = it },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Research topic or question") },
+                        placeholder = { Text("e.g. digital learning in rural schools") }, singleLine = true
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            researchScope.launch {
+                                researchLoading = true
+                                researchError = null
+                                researchResults = emptyList()
+                                try {
+                                    researchResults = CrossrefResearch.search(researchQuery.trim())
+                                } catch (error: Exception) {
+                                    researchError = error.message ?: "Research search failed. Check your internet connection."
+                                } finally {
+                                    researchLoading = false
+                                }
+                            }
+                        },
+                        enabled = researchQuery.isNotBlank() && !researchLoading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (researchLoading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Default.Search, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (researchLoading) "Searching sources…" else "Search academic sources")
+                    }
+                    researchError?.let { Text(it, color = Color(0xFFB54747), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+                    researchResults.forEach { source ->
+                        Divider(Modifier.padding(vertical = 10.dp))
+                        Text(source.title, fontWeight = FontWeight.SemiBold, color = if (darkMode) Color.White else Ink)
+                        if (source.authors.isNotBlank()) Text(source.authors, fontSize = 11.sp, color = Muted)
+                        Text(listOfNotNull(source.publisher.takeIf { it.isNotBlank() }, source.year.takeIf { it.isNotBlank() }).joinToString(" • "), fontSize = 11.sp, color = Muted)
+                        Text(if (source.verified) "DOI record verified in Crossref" else "DOI record could not be verified", color = if (source.verified) Color(0xFF26734D) else Color(0xFFB7791F), fontSize = 11.sp)
+                        TextButton(onClick = {
+                            val target = source.url.ifBlank { "https://doi.org/${source.doi}" }
+                            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
+                            catch (_: Exception) { Toast.makeText(context, "No browser available to open this source.", Toast.LENGTH_SHORT).show() }
+                        }, enabled = source.url.isNotBlank() || source.doi.isNotBlank()) { Text("Open source / DOI") }
+                    }
+                    if (researchResults.isNotEmpty()) {
+                        Text("Verification confirms the DOI metadata exists in Crossref; it does not independently prove the paper's findings or guarantee full-text access.", fontSize = 11.sp, color = Muted)
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(value = title, onValueChange = { title = it; saved = false },
             modifier = Modifier.fillMaxWidth(), label = { Text("Project title") },

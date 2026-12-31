@@ -35,7 +35,7 @@ abstract class SavedDraftDao {
 
 @Database(entities = [SavedDraftEntity::class], version = 1, exportSchema = false)
 abstract class RoomDraftDatabase : RoomDatabase() {
-    abstract fun drafts(): SavedDraftDao()
+    abstract fun drafts(): SavedDraftDao
 
     companion object {
         @Volatile private var INSTANCE: RoomDraftDatabase? = null
