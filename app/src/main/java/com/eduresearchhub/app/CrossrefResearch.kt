@@ -34,7 +34,8 @@ object CrossrefResearch {
             ?: throw IllegalStateException("The scholarly search service returned an unexpected response.")
         val verificationSlots = Semaphore(3)
         coroutineScope {
-            (0 until items.length()).mapNotNull { index ->
+            val pending = mutableListOf<kotlinx.coroutines.Deferred<ResearchSource>>()
+            for (index in 0 until items.length()) {
                 val item = items.optJSONObject(index) ?: continue
                 val doi = item.optString("DOI").trim()
                 val title = item.optJSONArray("title")?.optString(0)?.takeIf { it.isNotBlank() } ?: continue
@@ -50,11 +51,12 @@ object CrossrefResearch {
                 val publisher = item.optString("publisher")
                 val sourceUrl = item.optString("URL").takeIf { it.startsWith("https://") }
                     ?: if (doi.isNotBlank()) "https://doi.org/$doi" else ""
-                async {
+                pending += async {
                     val verified = verificationSlots.withPermit { verifyDoi(doi, title) }
                     ResearchSource(title, authors, publisher, year, doi, sourceUrl, verified)
                 }
-            }.awaitAll()
+            }
+            pending.awaitAll()
         }
     }
 
