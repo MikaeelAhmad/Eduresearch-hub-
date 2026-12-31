@@ -131,7 +131,16 @@ private fun loadDrafts(context: Context): List<SavedDraft> {
             SavedDraft(item.getLong("id"), item.getString("tool"), item.getString("title"),
                 item.getString("body"), item.getLong("updatedAt"), item.optBoolean("favorite", false))
         }.sortedByDescending { it.updatedAt }
-    } catch (_: Exception) { emptyList() }
+    } catch (_: Exception) {
+        // Preserve the original payload before returning an empty list. This prevents
+        // the next save from silently overwriting a damaged local drafts record.
+        context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
+            .edit()
+            .putString("drafts_recovery", raw)
+            .putLong("drafts_recovery_saved_at", System.currentTimeMillis())
+            .apply()
+        emptyList()
+    }
 }
 
 private fun storeDrafts(context: Context, drafts: List<SavedDraft>) {
@@ -386,6 +395,7 @@ private fun Dashboard(
                     Text("Currently available: ten editable workspaces, local projects, templates, PDF/TXT export, JSON backup and restore.")
                     Text("Not yet connected: AI generation, live web research, image/video generation, user accounts and cloud sync.")
                     Text("Your saved drafts remain in this app's private local storage unless you export or share them. Uninstalling the app may erase local drafts; keep a backup.")
+                    Text("If the local drafts record cannot be read, the app preserves a recovery copy before allowing new saves.")
                     Text("No paid service is activated by this test build.")
                 }
             },
