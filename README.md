@@ -31,6 +31,7 @@ An Android-first educational AI and research studio.
 - Local draft persistence on the Android device.
 - My Projects: open, rename, duplicate, search, sort, share as text, and delete with confirmation.
 - Scrollable project list and compact overflow menu for project actions.
+- Local JSON backup and restore through Android document pickers; restore merges projects without deleting existing local work.
 - Native Android PDF export through the system document picker, with basic pagination and page footer.
 - GitHub Actions workflow that builds a debug APK on pushes and pull requests.
 
@@ -48,7 +49,7 @@ An Android-first educational AI and research studio.
 - The ten tool workspaces are currently editable local workspaces, not connected AI services.
 - AI text generation, live research and source verification, image generation, and video generation are not implemented.
 - Authentication, cloud sync, and multi-device backup are not implemented.
-- Local drafts currently use private app preferences; database migration and robust backup/restore remain future work.
+- Local drafts currently use private app preferences; a Room database migration remains future work. JSON backup/restore is implemented, but should still be tested with real user backups on multiple devices.
 - PDF export is implemented for the current workspace. Final document layout, long-document edge cases, and Hausa typography still need device testing.
 - The current APK is a debug build for testing, not a signed production release.
 
