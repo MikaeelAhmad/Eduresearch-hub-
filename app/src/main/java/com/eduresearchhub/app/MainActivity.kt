@@ -146,8 +146,7 @@ private fun loadDrafts(context: Context): List<SavedDraft> {
                 val title = item.getString("title")
                 val body = item.getString("body")
                 val updatedAt = item.getLong("updatedAt")
-                if (validateImportedDraft(id, tool, title, body) != null || updatedAt < 0L ||
-                    recovered.any { it.id == id }) {
+                if (!isValidStoredDraftRecord(id, tool, title, body, updatedAt, recovered.map { it.id }.toSet())) {
                     invalidRecords = true
                 } else {
                     recovered.add(SavedDraft(id, tool, title, body, updatedAt, item.optBoolean("favorite", false)))
