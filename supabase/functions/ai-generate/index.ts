@@ -21,7 +21,7 @@ function instructionFor(tool: string, language: string) {
   const shared = "Be accurate, clear, educational and well structured. Never invent facts, references, URLs, quotations, statistics or source verification. State uncertainty when evidence is insufficient.";
   const specific: Record<string, string> = {
     "Hausa Translator": "Translate faithfully between Hausa and English according to the user's requested direction. Preserve Hausa letters ƙ, ɗ and ɓ, names, meaning, tone and idioms. If direction is unclear, ask a concise clarification instead of guessing.",
-    "Research Assistant": "Do not claim to have performed live web research. Use only sources supplied in the prompt or the app's verified Crossref results. Clearly separate established evidence, interpretation and unanswered questions. Never fabricate citations.",
+    "Research Assistant": "Use the Crossref metadata supplied by the app as the only externally retrieved source evidence. Distinguish DOI metadata verification from validation of a paper's findings. Never claim to have read full text unless it is supplied. Cite only supplied sources, do not invent sources, URLs, authors, dates or findings. If no sources are supplied, provide a research plan and clearly state that no sources were retrieved.",
     "Islamic Knowledge": "Never invent Qur'an verses, Arabic text, Hadith wording, references or authenticity grades. If an exact source is not supplied or confidently verifiable, say it needs verification. Distinguish scholarly differences respectfully.",
     "Quiz Generator": "Provide questions, answer key and a clear marking guide. Ensure each answer matches its question.",
     "Lesson Creator": "Include measurable learning objectives, resources, teacher and learner activities, assessment and homework where relevant.",
@@ -29,12 +29,15 @@ function instructionFor(tool: string, language: string) {
   return [shared, specific[tool] ?? "", language ? "Respond in this language: " + language : ""].filter(Boolean).join("\n\n");
 }
 
+const recentRequests = new Map<string, number[]>();
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json(405, { error: "Method not allowed" });
 
   // Supabase gateway JWT verification must remain enabled for this function.
-  if (!request.headers.get("Authorization")?.startsWith("Bearer ")) {
+  const authorization = request.headers.get("Authorization") ?? "";
+  if (!authorization.startsWith("Bearer ") || authorization.length < 20) {
     return json(401, { error: "A valid signed-in session is required." });
   }
 
@@ -51,6 +54,15 @@ Deno.serve(async (request) => {
   const language = payload.language?.trim().slice(0, 80) ?? "";
   if (!allowedTools.has(tool)) return json(400, { error: "Unsupported studio tool." });
   if (prompt.length < 2 || prompt.length > 12000) return json(400, { error: "Prompt must contain 2–12,000 characters." });
+
+  // Best-effort per-session burst limit; production deployments should add a durable shared limiter.
+  const sessionId = authorization.slice(-48);
+  const now = Date.now();
+  const recent = (recentRequests.get(sessionId) ?? []).filter((time) => now - time < 60_000);
+  if (recent.length >= 8) return json(429, { error: "Too many AI requests. Wait a minute and try again." });
+  recent.push(now);
+  recentRequests.set(sessionId, recent);
+  if (recentRequests.size > 5000) recentRequests.clear();
 
   try {
     const response = await fetch(

@@ -35,7 +35,7 @@ An Android-first educational AI and research studio.
 - Local JSON backup and restore through Android document pickers; restore validates imported records and merges without deleting existing work.
 - Automated unit tests for project validation and PDF line wrapping, run by GitHub Actions.
 - Native Android PDF export with word-aware wrapping, pagination, footers and cleanup.
-- Live scholarly search in Research Assistant using the public Crossref registry. Each returned DOI is checked against its Crossref record; the interface explains that this confirms metadata registration, not the truth of a paper's findings.
+- Live scholarly metadata search in Research Assistant using the public Crossref registry. DOI checks run with bounded concurrency. Each returned DOI is checked against its Crossref record; this confirms metadata registration, not the truth of a paper's findings.
 - Branded navy-and-gold Android launcher icon.
 - GitHub Actions runs Android lint, unit tests and debug APK packaging.
 
@@ -51,7 +51,7 @@ To activate it:
 5. Configure the Android app with the Supabase project URL and public anon key, then implement anonymous session creation and the function call. The anon key is public by design; the Gemini key is not.
 6. Confirm the Gemini project is actually eligible for Free Tier and inspect its quotas before enabling requests. No billing should be linked or enabled for this project without explicit approval.
 
-The Edge Function source is ready, but the function is not deployed and the Android AI button is not connected yet because no Supabase project/session credentials have been provided. This is deliberately not represented as working AI.
+The Edge Function source and Android client are now connected in code. In a fresh app install, open any text workspace and tap Generate with AI; enter the Supabase project URL and public anon/publishable key when prompted. The app creates a guest Supabase Auth session and invokes the protected function. This is not live until the owner deploys the function, enables anonymous sign-ins, configures GEMINI_API_KEY and GEMINI_MODEL as server secrets, and enters the public project settings. No Gemini key belongs in the APK. The app keeps the guest access token in private app preferences for the current installation; clearing app data signs the guest out.
 
 ## Development and safety principles
 
@@ -63,7 +63,7 @@ The Edge Function source is ready, but the function is not deployed and the Andr
 
 ## Current limitations
 
-- AI generation is not active until the Supabase function is deployed and Android session integration is configured.
+- AI generation requires the Supabase Edge Function to be deployed, anonymous sign-in enabled, Gemini server secrets configured and public project settings entered in the app. The AI client code is present, but the service is not yet activated for this project.
 - Crossref search covers scholarly publication metadata, not all websites or full-text papers.
 - Crossref DOI verification confirms that the DOI/title record exists; it does not validate the paper's methods, conclusions or quality.
 - Authentication, cloud sync and multi-device backup are not implemented.

@@ -527,7 +527,17 @@ private fun ToolWorkspace(
     var researchResults by remember { mutableStateOf(emptyList<ResearchSource>()) }
     var researchLoading by remember { mutableStateOf(false) }
     var researchError by remember { mutableStateOf<String?>(null) }
+    var aiLoading by remember { mutableStateOf(false) }
+    var aiError by remember { mutableStateOf<String?>(null) }
+    var showAiSetup by remember { mutableStateOf(false) }
+    var aiSetupUrl by remember { mutableStateOf("") }
+    var aiSetupKey by remember { mutableStateOf("") }
     val researchScope = rememberCoroutineScope()
+    val aiConfigured = remember {
+        val prefs = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
+        !prefs.getString("supabase_url", null).isNullOrBlank() &&
+            !prefs.getString("supabase_anon_key", null).isNullOrBlank()
+    }
     val hasUnsavedChanges = title != savedTitle || body != savedBody
     val requestExit = {
         if (hasUnsavedChanges) showExitConfirmation = true else onBack()
@@ -737,6 +747,69 @@ private fun ToolWorkspace(
             )
         }
         Spacer(Modifier.height(12.dp))
+        if (tool.title != "AI Image Creator") {
+            Button(
+                onClick = {
+                    val prefs = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
+                    if (prefs.getString("supabase_url", null).isNullOrBlank() ||
+                        prefs.getString("supabase_anon_key", null).isNullOrBlank()) {
+                        showAiSetup = true
+                    } else {
+                        val userPrompt = body.trim().ifBlank { title.trim() }
+                        if (userPrompt.isBlank()) {
+                            aiError = "Write a topic or instructions first."
+                        } else {
+                            aiError = null
+                            aiLoading = true
+                            researchScope.launch {
+                                try {
+                                    val researchContext = if (tool.title == "Research Assistant") {
+                                        researchResults.joinToString("\n") { source ->
+                                            "- ${source.title}; ${source.authors}; ${source.year}; DOI: ${source.doi}; Crossref metadata verified: ${source.verified}; URL: ${source.url}"
+                                        }
+                                    } else ""
+                                    val fullPrompt = buildString {
+                                        append(userPrompt)
+                                        if (researchContext.isNotBlank()) {
+                                            append("\n\nCROSSREF SEARCH RESULTS (metadata only; do not infer findings):\n")
+                                            append(researchContext)
+                                        }
+                                    }
+                                    val language = if (tool.title == "Hausa Translator")
+                                        "Translate in the direction explicitly requested by the user. Preserve Hausa characters ƙ, ɗ and ɓ."
+                                    else ""
+                                    val generated = SupabaseAiClient.generate(context, tool.title, fullPrompt, language)
+                                    body = body.trimEnd() + (if (body.isBlank()) "" else "\n\n") +
+                                        "AI DRAFT — REVIEW BEFORE USE\n\n" + generated
+                                    saved = false
+                                } catch (error: Exception) {
+                                    aiError = error.message ?: "AI generation failed. Please try again."
+                                } finally {
+                                    aiLoading = false
+                                }
+                            }
+                        }
+                    }
+                },
+                enabled = !aiLoading,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                if (aiLoading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (aiLoading) "Generating…" else if (tool.title == "Hausa Translator") "Translate with AI" else "Generate with AI")
+            }
+            aiError?.let { Text(it, color = Color(0xFFB54747), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)) }
+            Text(
+                "AI requires your own configured Supabase backend and Gemini free-tier access. No provider key is stored in this app.",
+                color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+            )
+        } else {
+            Surface(color = if (darkMode) NavySoft else Color(0xFFFFF5E2), shape = RoundedCornerShape(14.dp)) {
+                Text("Image generation needs a separate image provider. No fake image result will be shown.", modifier = Modifier.padding(14.dp), color = if (darkMode) Color.White else Navy, fontSize = 12.sp)
+            }
+        }
         OutlinedButton(
             onClick = { showTemplatePicker = true },
             modifier = Modifier.fillMaxWidth(),
@@ -784,15 +857,39 @@ private fun ToolWorkspace(
             Text("Export as PDF")
         }
         Spacer(Modifier.height(12.dp))
-        Surface(color = if (darkMode) NavySoft else Color(0xFFFFF5E2), shape = RoundedCornerShape(16.dp)) {
-            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
-                Icon(Icons.Default.Info, contentDescription = null, tint = Navy)
-                Spacer(Modifier.width(10.dp))
-                Text("AI generation is not connected yet. This workspace lets you write and save drafts locally; it will not pretend to generate AI results.",
-                    color = if (darkMode) Color.White else Navy, fontSize = 12.sp, lineHeight = 18.sp)
-            }
-        }
+
         Spacer(Modifier.height(24.dp))
+    }
+    if (showAiSetup) {
+        AlertDialog(
+            onDismissRequest = { showAiSetup = false },
+            title = { Text("Connect your AI backend") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Enter your Supabase project URL and public anon/publishable key. Never enter your Gemini API key here.", fontSize = 12.sp)
+                    OutlinedTextField(value = aiSetupUrl, onValueChange = { aiSetupUrl = it.trim() }, label = { Text("Supabase project URL") }, placeholder = { Text("https://your-project.supabase.co") }, singleLine = true)
+                    OutlinedTextField(value = aiSetupKey, onValueChange = { aiSetupKey = it.trim() }, label = { Text("Supabase public anon / publishable key") }, singleLine = true)
+                    Text("The Edge Function must be deployed and anonymous sign-in enabled. Gemini key stays in Supabase server secrets.", fontSize = 11.sp, color = Muted)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val url = aiSetupUrl.trim().trimEnd('/')
+                    if (!url.startsWith("https://") || aiSetupKey.isBlank()) {
+                        aiError = "Enter a valid HTTPS Supabase URL and public key."
+                    } else {
+                        context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE).edit()
+                            .putString("supabase_url", url)
+                            .putString("supabase_anon_key", aiSetupKey.trim())
+                            .remove("supabase_ai_access_token")
+                            .apply()
+                        showAiSetup = false
+                        aiError = "Backend settings saved. Try Generate with AI again."
+                    }
+                }) { Text("Save settings") }
+            },
+            dismissButton = { TextButton(onClick = { showAiSetup = false }) { Text("Cancel") } }
+        )
     }
     if (showTemplatePicker) {
         AlertDialog(

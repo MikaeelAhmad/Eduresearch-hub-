@@ -1,6 +1,11 @@
 package com.eduresearchhub.app
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -27,8 +32,9 @@ object CrossrefResearch {
         val root = getJson("https://api.crossref.org/works?query.bibliographic=$encoded&rows=8&select=DOI,title,author,publisher,published,URL")
         val items = root.optJSONObject("message")?.optJSONArray("items")
             ?: throw IllegalStateException("The scholarly search service returned an unexpected response.")
-        buildList {
-            for (index in 0 until items.length()) {
+        val verificationSlots = Semaphore(3)
+        coroutineScope {
+            (0 until items.length()).mapNotNull { index ->
                 val item = items.optJSONObject(index) ?: continue
                 val doi = item.optString("DOI").trim()
                 val title = item.optJSONArray("title")?.optString(0)?.takeIf { it.isNotBlank() } ?: continue
@@ -44,8 +50,11 @@ object CrossrefResearch {
                 val publisher = item.optString("publisher")
                 val sourceUrl = item.optString("URL").takeIf { it.startsWith("https://") }
                     ?: if (doi.isNotBlank()) "https://doi.org/$doi" else ""
-                add(ResearchSource(title, authors, publisher, year, doi, sourceUrl, verifyDoi(doi, title)))
-            }
+                async {
+                    val verified = verificationSlots.withPermit { verifyDoi(doi, title) }
+                    ResearchSource(title, authors, publisher, year, doi, sourceUrl, verified)
+                }
+            }.awaitAll()
         }
     }
 
