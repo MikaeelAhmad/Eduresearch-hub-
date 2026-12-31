@@ -36,7 +36,8 @@ An Android-first educational AI and research studio.
 - Scrollable project list and compact overflow menu for project actions.
 - Local JSON backup and restore through Android document pickers; restore reads at most 5,000,000 bytes, merges projects without deleting existing local work, validates each record and the combined 10,000-project cap.
 - Automated unit tests for collision-safe project IDs, project-title validation, and backup-import/local-storage validation, executed by GitHub Actions before APK packaging.
-- Native Android PDF export through the system document picker, with wrapped long titles, page-boundary checks for blank lines and body text, page footers, and guaranteed document cleanup after export attempts.
+- Native Android PDF export through the system document picker, with word-aware line wrapping (falling back to splitting very long unbroken words), wrapped titles, page-boundary checks for blank lines and body text, page footers, and guaranteed document cleanup after export attempts.
+- Unit tests for PDF text line-break handling, including whitespace boundaries, long words, and empty or short inputs.
 - Clear-all action when project search and filters return no matches.
 - Branded navy-and-gold Android launcher icon, including adaptive and round icon resources for modern Android launchers.
 - GitHub Actions builds the debug APK on source changes. APK releases are published only for version tags (`v*`) or when manually started, avoiding duplicate release builds on every commit.

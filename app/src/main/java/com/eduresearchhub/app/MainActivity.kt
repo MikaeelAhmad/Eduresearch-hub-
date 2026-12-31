@@ -563,10 +563,11 @@ private fun ToolWorkspace(
                 // Wrap long titles rather than allowing them to run beyond the page edge.
                 var titleRemaining = title.ifBlank { tool.title }
                 while (titleRemaining.isNotEmpty()) {
-                    val count = titlePaint.breakText(titleRemaining, true, contentWidth, null).coerceAtLeast(1)
+                    val measured = titlePaint.breakText(titleRemaining, true, contentWidth, null).coerceAtLeast(1)
+                    val count = pdfLineBreakIndex(titleRemaining, measured)
                     ensureSpace(27f)
-                    page.canvas.drawText(titleRemaining.substring(0, count), margin, y, titlePaint)
-                    titleRemaining = titleRemaining.substring(count)
+                    page.canvas.drawText(titleRemaining.substring(0, count).trimEnd(), margin, y, titlePaint)
+                    titleRemaining = titleRemaining.substring(count).trimStart()
                     y += 25f
                 }
                 ensureSpace(25f)
@@ -581,9 +582,10 @@ private fun ToolWorkspace(
                     }
                     while (remaining.isNotEmpty()) {
                         ensureSpace(17f)
-                        val count = bodyPaint.breakText(remaining, true, contentWidth, null).coerceAtLeast(1)
-                        page.canvas.drawText(remaining.substring(0, count), margin, y, bodyPaint)
-                        remaining = remaining.substring(count)
+                        val measured = bodyPaint.breakText(remaining, true, contentWidth, null).coerceAtLeast(1)
+                        val count = pdfLineBreakIndex(remaining, measured)
+                        page.canvas.drawText(remaining.substring(0, count).trimEnd(), margin, y, bodyPaint)
+                        remaining = remaining.substring(count).trimStart()
                         y += 17f
                     }
                 }
