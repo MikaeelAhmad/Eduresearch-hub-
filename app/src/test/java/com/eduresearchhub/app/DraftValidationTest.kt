@@ -45,7 +45,7 @@ class DraftValidationTest {
     fun rejectsDuplicateStoredIds() {
         assertEquals(false, isValidStoredDraftRecord(7L, "Tool", "Title", "Body", 100L, setOf(7L)))
     }
-}
+
     @Test
     fun acceptsLocalDraftPayloadWithinLimits() {
         assertEquals(true, isLocalDraftPayloadWithinLimits(5_000_000, 10_000))
@@ -58,3 +58,4 @@ class DraftValidationTest {
         assertEquals(false, isLocalDraftPayloadWithinLimits(100, 10_001))
         assertEquals(false, isLocalDraftPayloadWithinLimits(-1, 1))
     }
+}
