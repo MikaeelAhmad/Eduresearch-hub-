@@ -1,79 +1,73 @@
-package com.eduresearchhub.app
+private fun loadDrafts(context: Context): List<SavedDraft> {
+    val raw = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
+        .getString("drafts", "[]") ?: "[]"
+    return try {
+        val array = JSONArray(raw)
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            SavedDraft(item.getLong("id"), item.getString("tool"), item.getString("title"),
+                item.getString("body"), item.getLong("updatedAt"))
+        }.sortedByDescending { it.updatedAt }
+    } catch (_: Exception) { emptyList() }
+}
 
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
-private val Navy = Color(0xFF101B32)
-private val NavySoft = Color(0xFF1B2A47)
-private val Gold = Color(0xFFD8AD55)
-private val Canvas = Color(0xFFF5F6F8)
-private val Ink = Color(0xFF172238)
-private val Muted = Color(0xFF6D7788)
-
-data class StudioTool(val title: String, val subtitle: String, val icon: ImageVector, val description: String)
-
-private val studioTools = listOf(
-    StudioTool("AI Article Writer", "Essays, reports and articles", Icons.Default.Article, "Create structured educational articles, essays, reports and stories. AI generation will be connected through a protected provider service in a later phase."),
-    StudioTool("Research Assistant", "Explore topics and sources", Icons.Default.Search, "Organise research questions, summaries and citations. Sources must be verified and must never be invented."),
-    StudioTool("Book Creator", "Build books chapter by chapter", Icons.Default.MenuBook, "Plan a book, organise chapters, prepare a table of contents and export finished work."),
-    StudioTool("Hausa Translator", "Hausa ↔ English", Icons.Default.Translate, "Translate and proofread Hausa and English while preserving ƙ, ɗ and ɓ."),
-    StudioTool("Lesson Creator", "Plans and learning outcomes", Icons.Default.School, "Prepare lesson plans, objectives, teaching materials, activities and assessments."),
-    StudioTool("Quiz Generator", "Questions and marking guides", Icons.Default.Quiz, "Prepare multiple-choice, true/false, fill-in, short-answer and essay questions with marking guides."),
-    StudioTool("Islamic Knowledge", "Careful, source-led learning", Icons.Default.AccountBalance, "Support Islamic learning with careful Qur'an and Hadith references. Never fabricate quotations, references or grading."),
-    StudioTool("Social Media Content", "Posts, captions and campaigns", Icons.Default.Campaign, "Draft educational posts, captions, awareness campaigns and hashtags in Hausa or English."),
-    StudioTool("AI Image Creator", "Educational visual concepts", Icons.Default.Image, "Create educational illustrations, posters, diagrams and book-cover concepts through a real image provider."),
-    StudioTool("Video Script Creator", "Scripts and scene planning", Icons.Default.Videocam, "Plan hooks, narration, scenes and calls to action for YouTube, TikTok and documentary videos.")
-)
-
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent { EdureSearchApp() }
+private fun storeDrafts(context: Context, drafts: List<SavedDraft>) {
+    val array = JSONArray()
+    drafts.forEach { draft ->
+        array.put(JSONObject().put("id", draft.id).put("tool", draft.tool)
+            .put("title", draft.title).put("body", draft.body).put("updatedAt", draft.updatedAt))
     }
+    context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
+        .edit().putString("drafts", array.toString()).apply()
 }
 
 @Composable
 private fun EdureSearchApp() {
+    val context = LocalContext.current
     var selectedTool by remember { mutableStateOf<StudioTool?>(null) }
+    var showProjects by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var darkMode by remember { mutableStateOf(false) }
+    var drafts by remember { mutableStateOf(loadDrafts(context)) }
 
     MaterialTheme(
         colorScheme = if (darkMode) darkColorScheme(primary = Gold, background = Navy, surface = NavySoft)
         else lightColorScheme(primary = Navy, secondary = Gold, background = Canvas, surface = Color.White)
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            if (selectedTool == null) {
-                Dashboard(
+            when {
+                selectedTool != null -> ToolDetail(
+                    tool = selectedTool!!,
+                    existingDrafts = drafts,
+                    onSave = { title, body, existingId ->
+                        val item = SavedDraft(existingId ?: System.currentTimeMillis(), selectedTool!!.title,
+                            title.ifBlank { selectedTool!!.title }, body, System.currentTimeMillis())
+                        drafts = (listOf(item) + drafts.filterNot { it.id == item.id }).sortedByDescending { it.updatedAt }
+                        storeDrafts(context, drafts)
+                    },
+                    onBack = { selectedTool = null }
+                )
+                showProjects -> ProjectsScreen(
+                    drafts = drafts,
+                    onBack = { showProjects = false },
+                    onOpen = { draft ->
+                        selectedTool = studioTools.firstOrNull { it.title == draft.tool }
+                        showProjects = false
+                    },
+                    onDelete = { draft ->
+                        drafts = drafts.filterNot { it.id == draft.id }
+                        storeDrafts(context, drafts)
+                    }
+                )
+                else -> Dashboard(
                     query = query,
                     onQueryChange = { query = it },
                     onToolClick = { selectedTool = it },
                     darkMode = darkMode,
-                    onThemeChange = { darkMode = it }
+                    onThemeChange = { darkMode = it },
+                    projectCount = drafts.size,
+                    onProjectsClick = { showProjects = true }
                 )
-            } else {
-                ToolDetail(tool = selectedTool!!, onBack = { selectedTool = null })
             }
         }
     }
@@ -85,7 +79,9 @@ private fun Dashboard(
     onQueryChange: (String) -> Unit,
     onToolClick: (StudioTool) -> Unit,
     darkMode: Boolean,
-    onThemeChange: (Boolean) -> Unit
+    onThemeChange: (Boolean) -> Unit,
+    projectCount: Int,
+    onProjectsClick: () -> Unit
 ) {
     val filtered = studioTools.filter {
         it.title.contains(query, ignoreCase = true) || it.subtitle.contains(query, ignoreCase = true)
@@ -115,6 +111,23 @@ private fun Dashboard(
                     Spacer(Modifier.width(8.dp))
                     Text("10 specialist tools in one place", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onProjectsClick),
+            color = if (darkMode) NavySoft else Color.White,
+            shape = RoundedCornerShape(16.dp),
+            shadowElevation = 1.dp
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Gold)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("My Projects", fontWeight = FontWeight.Bold, color = if (darkMode) Color.White else Ink)
+                    Text("$projectCount saved local drafts", color = Muted, fontSize = 11.sp)
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = "Open projects", tint = Muted)
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -189,35 +202,131 @@ private fun ToolCard(tool: StudioTool, modifier: Modifier, darkMode: Boolean, on
 }
 
 @Composable
-private fun ToolDetail(tool: StudioTool, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Canvas).padding(20.dp)) {
+private fun ToolDetail(
+    tool: StudioTool,
+    existingDrafts: List<SavedDraft>,
+    onSave: (String, String, Long?) -> Unit,
+    onBack: () -> Unit
+) {
+    val existing = existingDrafts.firstOrNull { it.tool == tool.title }
+    var title by remember(tool.title) { mutableStateOf(existing?.title ?: "") }
+    var body by remember(tool.title) { mutableStateOf(existing?.body ?: "") }
+    var saved by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(Canvas).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text("Studio tool", color = Muted, fontSize = 13.sp)
+            Text("Studio workspace", color = Muted, fontSize = 13.sp)
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
         Surface(color = Navy, shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.fillMaxWidth().padding(22.dp)) {
                 Icon(tool.icon, contentDescription = null, tint = Gold, modifier = Modifier.size(34.dp))
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
                 Text(tool.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(7.dp))
                 Text(tool.subtitle, color = Gold, fontSize = 13.sp)
             }
         }
-        Spacer(Modifier.height(20.dp))
-        Text("About this tool", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text(tool.description, color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
+        Text("Workspace", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(tool.description, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(
+            value = title,
+            onValueChange = { title = it; saved = false },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Project title") },
+            placeholder = { Text("Enter a title for your work") },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp)
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = body,
+            onValueChange = { body = it; saved = false },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 190.dp),
+            label = { Text("Your notes or content") },
+            placeholder = { Text("Write, paste or organise your content here…") },
+            shape = RoundedCornerShape(14.dp)
+        )
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = {
+                onSave(title, body, existing?.id)
+                saved = true
+            },
+            enabled = title.isNotBlank() || body.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Icon(Icons.Default.Save, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Save to My Projects")
+        }
+        if (saved) {
+            Text("Saved on this device.", color = Color(0xFF26734D), fontSize = 12.sp,
+                modifier = Modifier.padding(top = 8.dp))
+        }
+        Spacer(Modifier.height(12.dp))
         Surface(color = Color(0xFFFFF5E2), shape = RoundedCornerShape(16.dp)) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
                 Icon(Icons.Default.Info, contentDescription = null, tint = Navy)
                 Spacer(Modifier.width(10.dp))
-                Text("This is the first interface foundation. AI execution, project saving and export will be implemented and tested in later development phases. No simulated AI result is shown.", color = Navy, fontSize = 12.sp, lineHeight = 18.sp)
+                Text(
+                    "AI generation is not connected yet. This workspace currently lets you write and save drafts locally; it will not pretend to generate AI results.",
+                    color = Navy, fontSize = 12.sp, lineHeight = 18.sp
+                )
             }
         }
-        Spacer(Modifier.weight(1f))
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to dashboard") }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun ProjectsScreen(
+    drafts: List<SavedDraft>,
+    onBack: () -> Unit,
+    onOpen: (SavedDraft) -> Unit,
+    onDelete: (SavedDraft) -> Unit
+) {
+    Column(Modifier.fillMaxSize().background(Canvas).padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
+            Column {
+                Text("My Projects", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text("Saved privately on this device", color = Muted, fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (drafts.isEmpty()) {
+            Surface(color = Color.White, shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Gold, modifier = Modifier.size(38.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text("No saved projects yet", color = Ink, fontWeight = FontWeight.Bold)
+                    Text("Open any studio tool and save your first draft.", color = Muted, fontSize = 12.sp)
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                drafts.forEach { draft ->
+                    Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Description, contentDescription = null, tint = Gold)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f).clickable { onOpen(draft) }) {
+                                Text(draft.title, color = Ink, fontWeight = FontWeight.SemiBold)
+                                Text(draft.tool, color = Muted, fontSize = 11.sp)
+                                Text(draft.body.take(75).ifBlank { "Empty draft" }, color = Muted, fontSize = 11.sp, maxLines = 2)
+                            }
+                            IconButton(onClick = { onDelete(draft) }) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete project", tint = Color(0xFFB54747))
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
