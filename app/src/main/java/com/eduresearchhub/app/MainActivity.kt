@@ -145,6 +145,7 @@ private fun loadDrafts(context: Context): List<SavedDraft> {
             return emptyList()
         }
         val recovered = mutableListOf<SavedDraft>()
+        val recoveredIds = mutableSetOf<Long>()
         var invalidRecords = false
         for (index in 0 until array.length()) {
             try {
@@ -154,9 +155,10 @@ private fun loadDrafts(context: Context): List<SavedDraft> {
                 val title = item.getString("title")
                 val body = item.getString("body")
                 val updatedAt = item.getLong("updatedAt")
-                if (!isValidStoredDraftRecord(id, tool, title, body, updatedAt, recovered.map { it.id }.toSet())) {
+                if (!isValidStoredDraftRecord(id, tool, title, body, updatedAt, recoveredIds)) {
                     invalidRecords = true
                 } else {
+                    recoveredIds.add(id)
                     recovered.add(SavedDraft(id, tool, title, body, updatedAt, item.optBoolean("favorite", false)))
                 }
             } catch (_: Exception) {
