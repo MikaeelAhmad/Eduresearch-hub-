@@ -282,27 +282,38 @@ private fun ToolWorkspace(
                 val margin = 48f
                 val titlePaint = Paint().apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textSize = 20f; color = android.graphics.Color.rgb(16, 27, 50) }
                 val bodyPaint = Paint().apply { textSize = 11f; color = android.graphics.Color.rgb(35, 45, 60) }
-                val lines = body.split("\\n").flatMap { paragraph ->
-                    if (paragraph.isBlank()) listOf("") else paragraph.chunked(85)
-                }
+                val paragraphs = body.split("\\n")
                 var pageNumber = 1
                 var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
                 var y = 70f
+                fun drawFooter(target: PdfDocument.Page, number: Int) {
+                    val footerPaint = Paint(bodyPaint).apply { textSize = 9f; color = android.graphics.Color.GRAY }
+                    target.canvas.drawText("EdureSearch Hub - Digital AI Studio", margin, pageHeight - 28f, footerPaint)
+                    target.canvas.drawText("Page $number", pageWidth - margin - 42f, pageHeight - 28f, footerPaint)
+                }
                 page.canvas.drawText(title.ifBlank { tool.title }, margin, y, titlePaint)
                 y += 38f
                 page.canvas.drawText(tool.title, margin, y, bodyPaint)
                 y += 28f
-                for (line in lines) {
-                    if (y > pageHeight - 55f) {
-                        document.finishPage(page)
-                        pageNumber++
-                        page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-                        y = 60f
+                for (paragraph in paragraphs) {
+                    var remaining = paragraph
+                    if (remaining.isEmpty()) y += 17f
+                    while (remaining.isNotEmpty()) {
+                        if (y > pageHeight - 55f) {
+                            drawFooter(page, pageNumber)
+                            document.finishPage(page)
+                            pageNumber++
+                            page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                            y = 60f
+                        }
+                        val availableWidth = pageWidth - (margin * 2)
+                        val count = bodyPaint.breakText(remaining, true, availableWidth, null).coerceAtLeast(1)
+                        page.canvas.drawText(remaining.substring(0, count), margin, y, bodyPaint)
+                        remaining = remaining.substring(count)
+                        y += 17f
                     }
-                    page.canvas.drawText(line.take(95), margin, y, bodyPaint)
-                    y += 17f
                 }
-                page.canvas.drawText("EdureSearch Hub - Digital AI Studio", margin, pageHeight - 28f, bodyPaint)
+                drawFooter(page, pageNumber)
                 document.finishPage(page)
                 context.contentResolver.openOutputStream(uri)?.use { document.writeTo(it) }
                 document.close()
