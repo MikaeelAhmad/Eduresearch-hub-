@@ -40,7 +40,7 @@ private val studioTools = listOf(
     StudioTool("Hausa Translator", "Hausa ↔ English", Icons.Default.Translate, "Translate and proofread Hausa and English while preserving ƙ, ɗ and ɓ."),
     StudioTool("Lesson Creator", "Plans and learning outcomes", Icons.Default.School, "Prepare lesson plans, objectives, teaching materials, activities and assessments."),
     StudioTool("Quiz Generator", "Questions and marking guides", Icons.Default.Quiz, "Prepare multiple-choice, true/false, fill-in, short-answer and essay questions with marking guides."),
-    StudioTool("Islamic Knowledge", "Careful, source-led learning", Icons.Default.Mosque, "Support Islamic learning with careful Qur'an and Hadith references. Never fabricate quotations, references or grading."),
+    StudioTool("Islamic Knowledge", "Careful, source-led learning", Icons.Default.AccountBalance, "Support Islamic learning with careful Qur'an and Hadith references. Never fabricate quotations, references or grading."),
     StudioTool("Social Media Content", "Posts, captions and campaigns", Icons.Default.Campaign, "Draft educational posts, captions, awareness campaigns and hashtags in Hausa or English."),
     StudioTool("AI Image Creator", "Educational visual concepts", Icons.Default.Image, "Create educational illustrations, posters, diagrams and book-cover concepts through a real image provider."),
     StudioTool("Video Script Creator", "Scripts and scene planning", Icons.Default.Videocam, "Plan hooks, narration, scenes and calls to action for YouTube, TikTok and documentary videos.")
