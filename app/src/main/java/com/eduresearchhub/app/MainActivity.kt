@@ -25,6 +25,7 @@ private fun storeDrafts(context: Context, drafts: List<SavedDraft>) {
 private fun EdureSearchApp() {
     val context = LocalContext.current
     var selectedTool by remember { mutableStateOf<StudioTool?>(null) }
+    var selectedDraftId by remember { mutableStateOf<Long?>(null) }
     var showProjects by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var darkMode by remember { mutableStateOf(false) }
@@ -39,18 +40,20 @@ private fun EdureSearchApp() {
                 selectedTool != null -> ToolDetail(
                     tool = selectedTool!!,
                     existingDrafts = drafts,
+                    selectedDraftId = selectedDraftId,
                     onSave = { title, body, existingId ->
                         val item = SavedDraft(existingId ?: System.currentTimeMillis(), selectedTool!!.title,
                             title.ifBlank { selectedTool!!.title }, body, System.currentTimeMillis())
                         drafts = (listOf(item) + drafts.filterNot { it.id == item.id }).sortedByDescending { it.updatedAt }
                         storeDrafts(context, drafts)
                     },
-                    onBack = { selectedTool = null }
+                    onBack = { selectedTool = null; selectedDraftId = null }
                 )
                 showProjects -> ProjectsScreen(
                     drafts = drafts,
                     onBack = { showProjects = false },
                     onOpen = { draft ->
+                        selectedDraftId = draft.id
                         selectedTool = studioTools.firstOrNull { it.title == draft.tool }
                         showProjects = false
                     },
@@ -62,7 +65,7 @@ private fun EdureSearchApp() {
                 else -> Dashboard(
                     query = query,
                     onQueryChange = { query = it },
-                    onToolClick = { selectedTool = it },
+                    onToolClick = { selectedDraftId = null; selectedTool = it },
                     darkMode = darkMode,
                     onThemeChange = { darkMode = it },
                     projectCount = drafts.size,
@@ -205,10 +208,12 @@ private fun ToolCard(tool: StudioTool, modifier: Modifier, darkMode: Boolean, on
 private fun ToolDetail(
     tool: StudioTool,
     existingDrafts: List<SavedDraft>,
+    selectedDraftId: Long?,
     onSave: (String, String, Long?) -> Unit,
     onBack: () -> Unit
 ) {
-    val existing = existingDrafts.firstOrNull { it.tool == tool.title }
+    val existing = existingDrafts.firstOrNull { it.id == selectedDraftId }
+        ?: if (selectedDraftId == null) existingDrafts.firstOrNull { it.tool == tool.title } else null
     var title by remember(tool.title) { mutableStateOf(existing?.title ?: "") }
     var body by remember(tool.title) { mutableStateOf(existing?.body ?: "") }
     var saved by remember { mutableStateOf(false) }
