@@ -28,4 +28,21 @@ class DraftValidationTest {
     fun rejectsOversizedContent() {
         assertEquals("Project content is too large", validateImportedDraft(1L, "Tool", "Title", "x".repeat(1_000_001)))
     }
+
+    @Test
+    fun acceptsValidStoredRecord() {
+        assertEquals(true, isValidStoredDraftRecord(7L, "Lesson Creator", "Lesson 1", "Body", 100L, setOf(1L, 2L)))
+    }
+
+    @Test
+    fun rejectsInvalidStoredRecordFieldsAndTimestamp() {
+        assertEquals(false, isValidStoredDraftRecord(0L, "Tool", "Title", "Body", 100L, emptySet()))
+        assertEquals(false, isValidStoredDraftRecord(7L, "Tool", "Title", "Body", -1L, emptySet()))
+        assertEquals(false, isValidStoredDraftRecord(7L, " ", "Title", "Body", 100L, emptySet()))
+    }
+
+    @Test
+    fun rejectsDuplicateStoredIds() {
+        assertEquals(false, isValidStoredDraftRecord(7L, "Tool", "Title", "Body", 100L, setOf(7L)))
+    }
 }
