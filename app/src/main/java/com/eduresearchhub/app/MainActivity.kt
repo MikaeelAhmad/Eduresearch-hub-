@@ -715,6 +715,20 @@ private fun ProjectsScreen(
     var pendingRename by remember { mutableStateOf<SavedDraft?>(null) }
     var renameTitle by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val recoveryRaw = remember {
+        context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE).getString("drafts_recovery", null)
+    }
+    val recoveryExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null && recoveryRaw != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(recoveryRaw) }
+                    ?: throw IllegalStateException("Unable to open recovery destination")
+                Toast.makeText(context, "Recovery copy exported. Keep this file safe.", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, "Recovery export failed: ${error.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             try {
@@ -783,9 +797,25 @@ private fun ProjectsScreen(
             IconButton(onClick = { backupLauncher.launch("eduresearchhub-backup.json") }, enabled = drafts.isNotEmpty()) {
                 Icon(Icons.Default.FileDownload, contentDescription = "Export backup", tint = if (darkMode) Gold else Navy)
             }
+            if (recoveryRaw != null) {
+                IconButton(onClick = { recoveryExportLauncher.launch("eduresearchhub-drafts-recovery.json") }) {
+                    Icon(Icons.Default.Warning, contentDescription = "Export preserved recovery copy", tint = if (darkMode) Gold else Color(0xFFB7791F))
+                }
+            }
             IconButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/json", "text/plain")) }) {
                 Icon(Icons.Default.FileUpload, contentDescription = "Restore backup", tint = if (darkMode) Gold else Navy)
             }
+        }
+        if (recoveryRaw != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = if (darkMode) Color(0xFF40351F) else Color(0xFFFFF3D6))) {
+                Text(
+                    "A preserved copy of unreadable draft data is available. Use the warning icon above to export it before making further changes. This file may need technical recovery; it is not automatically restored.",
+                    modifier = Modifier.padding(12.dp),
+                    color = if (darkMode) Color.White else Ink,
+                    fontSize = 12.sp
+                )
+            }
+            Spacer(Modifier.height(12.dp))
         }
         Spacer(Modifier.height(16.dp))
         if (drafts.isNotEmpty()) {
