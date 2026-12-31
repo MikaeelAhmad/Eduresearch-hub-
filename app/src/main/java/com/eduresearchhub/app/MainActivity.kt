@@ -425,7 +425,7 @@ private fun ProjectsScreen(
     }.let { matches ->
         if (oldestFirst) matches.sortedBy { it.updatedAt } else matches.sortedByDescending { it.updatedAt }
     }
-    Column(Modifier.fillMaxSize().background(if (darkMode) Navy else Canvas).padding(20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(if (darkMode) Navy else Canvas).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
             Column {
