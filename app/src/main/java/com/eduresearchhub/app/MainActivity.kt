@@ -1,6 +1,7 @@
 package com.eduresearchhub.app
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -412,6 +413,7 @@ private fun ProjectsScreen(
     var pendingDelete by remember { mutableStateOf<SavedDraft?>(null) }
     var pendingRename by remember { mutableStateOf<SavedDraft?>(null) }
     var renameTitle by remember { mutableStateOf("") }
+    val context = LocalContext.current
     val visibleDrafts = drafts.filter {
         it.title.contains(searchText, ignoreCase = true) ||
             it.tool.contains(searchText, ignoreCase = true) ||
@@ -478,6 +480,16 @@ private fun ProjectsScreen(
                             }
                             IconButton(onClick = { onDuplicate(draft) }) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate project", tint = Navy)
+                            }
+                            IconButton(onClick = {
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, draft.title)
+                                    putExtra(Intent.EXTRA_TEXT, "${draft.title}\\n${draft.tool}\\n\\n${draft.body}")
+                                }
+                                context.startActivity(Intent.createChooser(shareIntent, "Share project"))
+                            }) {
+                                Icon(Icons.Default.Share, contentDescription = "Share project", tint = Navy)
                             }
                             IconButton(onClick = { pendingDelete = draft }) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = "Delete project", tint = Color(0xFFB54747))
