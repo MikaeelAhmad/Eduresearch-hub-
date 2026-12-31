@@ -701,6 +701,12 @@ private fun ToolWorkspace(
                             try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
                             catch (_: Exception) { Toast.makeText(context, "No browser available to open this source.", Toast.LENGTH_SHORT).show() }
                         }, enabled = source.url.isNotBlank() || source.doi.isNotBlank()) { Text("Open source / DOI") }
+                        TextButton(onClick = {
+                            val doiReference = source.doi.takeIf { it.isNotBlank() }?.let { " https://doi.org/$it" }.orEmpty()
+                            val citation = "${source.authors.ifBlank { "Author not listed" }} (${source.year.ifBlank { "n.d." }}). ${source.title}. ${source.publisher}.$doiReference"
+                            body = body.trimEnd() + (if (body.isBlank()) "" else "\n\n") + "REFERENCES\n" + citation
+                            saved = false
+                        }) { Text("Add reference to draft") }
                     }
                     if (researchResults.isNotEmpty()) {
                         Text("Verification confirms the DOI metadata exists in Crossref; it does not independently prove the paper's findings or guarantee full-text access.", fontSize = 11.sp, color = Muted)

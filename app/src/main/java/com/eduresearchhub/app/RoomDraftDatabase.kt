@@ -15,6 +15,12 @@ data class SavedDraftEntity(
     val favorite: Boolean
 )
 
+@Entity(tableName = "app_migrations")
+data class MigrationStateEntity(
+    @PrimaryKey val migrationKey: String,
+    val completed: Boolean
+)
+
 @Dao
 abstract class SavedDraftDao {
     @Query("SELECT * FROM saved_drafts ORDER BY updatedAt DESC")
@@ -26,16 +32,34 @@ abstract class SavedDraftDao {
     @Query("DELETE FROM saved_drafts")
     abstract suspend fun deleteAll()
 
+    @Query("SELECT completed FROM app_migrations WHERE migrationKey = :key LIMIT 1")
+    abstract suspend fun isMigrationComplete(key: String): Boolean?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun setMigrationState(state: MigrationStateEntity)
+
     @Transaction
     open suspend fun replaceAll(items: List<SavedDraftEntity>) {
         deleteAll()
         if (items.isNotEmpty()) insertAll(items)
     }
+
+    /** The marker and imported rows commit together, so interrupted migrations safely retry. */
+    @Transaction
+    open suspend fun migrateLegacy(items: List<SavedDraftEntity>) {
+        deleteAll()
+        if (items.isNotEmpty()) insertAll(items)
+        val stored = getAll()
+        check(stored.size == items.size && stored.toSet() == items.toSet()) {
+            "Legacy project migration verification failed"
+        }
+        setMigrationState(MigrationStateEntity("legacy_preferences", true))
+    }
 }
 
-@Database(entities = [SavedDraftEntity::class], version = 1, exportSchema = false)
+@Database(entities = [SavedDraftEntity::class, MigrationStateEntity::class], version = 1, exportSchema = false)
 abstract class RoomDraftDatabase : RoomDatabase() {
-    abstract fun drafts(): SavedDraftDao
+    abstract fun drafts(): SavedDraftDao()
 
     companion object {
         @Volatile private var INSTANCE: RoomDraftDatabase? = null
@@ -49,30 +73,28 @@ abstract class RoomDraftDatabase : RoomDatabase() {
 private fun SavedDraftEntity.toDraft() = SavedDraft(id, tool, title, body, updatedAt, favorite)
 private fun SavedDraft.toEntity() = SavedDraftEntity(id, tool, title, body, updatedAt, favorite)
 
+/**
+ * Imports the previous SharedPreferences store once. The old JSON is retained as a
+ * recovery source; the Room migration marker is written in the same DB transaction.
+ */
 suspend fun migrateLegacyDrafts(context: Context, database: RoomDraftDatabase): List<SavedDraft> =
     withContext(Dispatchers.IO) {
-        val preferences = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
         val dao = database.drafts()
-        if (preferences.getBoolean("room_migration_complete", false)) return@withContext dao.getAll().map { it.toDraft() }
-
-        // loadDrafts also preserves a recovery copy if the old JSON is damaged.
-        val legacy = loadDrafts(context)
-        dao.replaceAll(legacy.map { it.toEntity() })
-        val stored = dao.getAll()
-        val verified = stored.size == legacy.size &&
-            stored.map { it.id }.toSet() == legacy.map { it.id }.toSet() &&
-            stored.all { row -> legacy.any { item -> item.id == row.id && item.tool == row.tool &&
-                item.title == row.title && item.body == row.body && item.updatedAt == row.updatedAt &&
-                item.favorite == row.favorite } }
-
-        if (verified && preferences.edit().putBoolean("room_migration_complete", true).commit()) {
-            stored.map { it.toDraft() }
-        } else {
-            // Keep the flag unset and the original preferences untouched for safe retry.
-            legacy
+        try {
+            if (dao.isMigrationComplete("legacy_preferences") == true) {
+                return@withContext dao.getAll().map { it.toDraft() }
+            }
+            // loadDrafts preserves a recovery copy if the old JSON is damaged.
+            val legacy = loadDrafts(context)
+            dao.migrateLegacy(legacy.map { it.toEntity() })
+            dao.getAll().map { it.toDraft() }
+        } catch (_: Exception) {
+            // A database error must never prevent access to preserved legacy projects.
+            loadDrafts(context)
         }
     }
 
+/** Atomically replaces projects and verifies the committed rows. */
 suspend fun saveDraftsToRoom(database: RoomDraftDatabase, drafts: List<SavedDraft>): Boolean =
     withContext(Dispatchers.IO) {
         if (validateDraftCollectionForStorage(drafts) != null) return@withContext false
@@ -80,11 +102,9 @@ suspend fun saveDraftsToRoom(database: RoomDraftDatabase, drafts: List<SavedDraf
         if (!canStoreDraftCollection(drafts.size, estimated)) return@withContext false
         try {
             val dao = database.drafts()
+            if (dao.isMigrationComplete("legacy_preferences") != true) return@withContext false
             dao.replaceAll(drafts.map { it.toEntity() })
             val stored = dao.getAll()
-            stored.size == drafts.size && stored.all { row ->
-                drafts.any { item -> item.id == row.id && item.tool == row.tool && item.title == row.title &&
-                    item.body == row.body && item.updatedAt == row.updatedAt && item.favorite == row.favorite }
-            }
+            stored.size == drafts.size && stored.toSet() == drafts.map { it.toEntity() }.toSet()
         } catch (_: Exception) { false }
     }
