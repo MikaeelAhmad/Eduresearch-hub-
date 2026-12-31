@@ -45,6 +45,16 @@ private val Muted = Color(0xFF6D7788)
 data class StudioTool(val title: String, val subtitle: String, val icon: ImageVector, val description: String)
 data class SavedDraft(val id: Long, val tool: String, val title: String, val body: String, val updatedAt: Long, val favorite: Boolean = false)
 
+private fun validateImportedDraft(id: Long, tool: String, title: String, body: String): String? {
+    return when {
+        id <= 0L -> "Project ID must be positive"
+        tool.isBlank() || tool.length > 120 -> "Project tool is invalid"
+        title.isBlank() || title.length > 300 -> "Project title is invalid"
+        body.length > 1_000_000 -> "Project content is too large"
+        else -> null
+    }
+}
+
 private data class WorkspaceTemplate(val name: String, val content: String)
 
 private fun templatesFor(tool: String): List<WorkspaceTemplate> = when (tool) {
@@ -710,8 +720,8 @@ private fun ProjectsScreen(
                     val tool = item.getString("tool").take(120)
                     val title = item.getString("title").take(300)
                     val body = item.getString("body")
-                    if (id <= 0L || tool.isBlank() || title.isBlank() || body.length > 1_000_000) {
-                        throw IllegalArgumentException("Backup contains invalid project data")
+                    validateImportedDraft(id, tool, title, body)?.let { reason ->
+                        throw IllegalArgumentException("Backup contains invalid project data: $reason")
                     }
                     SavedDraft(id, tool, title, body, item.optLong("updatedAt", System.currentTimeMillis()), item.optBoolean("favorite", false))
                 }
