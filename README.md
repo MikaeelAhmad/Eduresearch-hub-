@@ -34,6 +34,7 @@ An Android-first educational AI and research studio.
 - My Projects: open, rename, duplicate, favourite/unfavourite, filter by tool or favourites, search, sort, share as text, and delete with confirmation.
 - Scrollable project list and compact overflow menu for project actions.
 - Local JSON backup and restore through Android document pickers; restore merges projects without deleting existing local work.
+- Automated unit tests for collision-safe project IDs and backup-import validation, executed by GitHub Actions before APK packaging.
 - Native Android PDF export through the system document picker, with basic pagination, page footer, and guaranteed document cleanup after export attempts.
 - Clear-all action when project search and filters return no matches.
 - Branded navy-and-gold Android launcher icon, including adaptive and round icon resources for modern Android launchers.
@@ -61,4 +62,4 @@ An Android-first educational AI and research studio.
 
 The Android project uses Gradle Kotlin DSL and JDK 17. GitHub Actions runs `gradle :app:assembleDebug` and uploads an artifact named `eduresearch-hub-debug-apk`.
 
-Open the [GitHub Actions runs](https://github.com/MikaeelAhmad/Eduresearch-hub-/actions) to inspect CI builds and download APK artifacts. To publish a test release, run the Publish Android APK workflow manually or push a version tag such as `v0.2.2`.
+Open the [GitHub Actions runs](https://github.com/MikaeelAhmad/Eduresearch-hub-/actions) to inspect CI builds and download APK artifacts. To publish a test release, run the Publish Android APK workflow manually or push a version tag such as `v0.2.3`.
