@@ -1,10 +1,9 @@
 name: Publish Android APK
 
 on:
-  workflow_dispatch:
   push:
-    tags:
-      - "v*"
+    branches: [ "main" ]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -29,10 +28,10 @@ jobs:
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0-test
-          name: EdureSearch Hub 0.1.0 (Testing)
+          tag_name: build-${{ github.run_number }}
+          name: EdureSearch Hub test build #${{ github.run_number }}
           body: |
-            Test APK for EdureSearch Hub — Digital AI Studio.
+            Automatically built test APK from the main branch.
             This is a debug build for testing, not a production-signed release.
           files: app/build/outputs/apk/debug/app-debug.apk
           make_latest: true
