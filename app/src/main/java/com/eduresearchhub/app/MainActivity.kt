@@ -926,12 +926,14 @@ private fun ToolWorkspace(
                 TextButton(onClick = {
                     val cleanTitle = title.trim().ifBlank { tool.title }
                     title = cleanTitle
-                    onSave(cleanTitle, body)
-                    savedTitle = cleanTitle
-                    savedBody = body
-                    saved = true
-                    showExitConfirmation = false
-                    onBack()
+                    saved = false
+                    onSave(cleanTitle, body) {
+                        savedTitle = cleanTitle
+                        savedBody = body
+                        saved = true
+                        showExitConfirmation = false
+                        onBack()
+                    }
                 }, enabled = title.isNotBlank() || body.isNotBlank()) { Text("Save and leave") }
             },
             dismissButton = {
