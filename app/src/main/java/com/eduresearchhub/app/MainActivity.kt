@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import org.json.JSONArray
@@ -325,10 +326,13 @@ private fun ToolWorkspace(
                 }
                 drawFooter(page, pageNumber)
                 document.finishPage(page)
-                context.contentResolver.openOutputStream(uri)?.use { document.writeTo(it) }
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("Unable to open the selected document.")
+                output.use { document.writeTo(it) }
                 document.close()
+                Toast.makeText(context, "PDF exported successfully.", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {
-                // The document picker and Android system handle destination access.
+                Toast.makeText(context, "Unable to export PDF. Please try again.", Toast.LENGTH_LONG).show()
             }
         }
     }
