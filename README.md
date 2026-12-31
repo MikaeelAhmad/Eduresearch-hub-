@@ -34,7 +34,7 @@ An Android-first educational AI and research studio.
 - Recovery safeguard: if the local drafts JSON cannot be read, its raw contents are preserved in a separate private preference before the app accepts later saves. Local loading also rejects payloads over 5,000,000 characters or 10,000 records and preserves the original payload for export rather than parsing an oversized collection.
 - My Projects: open, rename, duplicate, favourite/unfavourite, filter by tool or favourites, search, sort, share as text, and delete with confirmation.
 - Scrollable project list and compact overflow menu for project actions.
-- Local JSON backup and restore through Android document pickers; restore merges projects without deleting existing local work.
+- Local JSON backup and restore through Android document pickers; restore merges projects without deleting existing local work, validates each record and the combined 10,000-project cap.
 - Automated unit tests for collision-safe project IDs and backup-import validation, executed by GitHub Actions before APK packaging.
 - Native Android PDF export through the system document picker, with wrapped long titles, page-boundary checks for blank lines and body text, page footers, and guaranteed document cleanup after export attempts.
 - Clear-all action when project search and filters return no matches.
