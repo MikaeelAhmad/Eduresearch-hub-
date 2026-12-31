@@ -104,6 +104,7 @@ private fun EdureSearchApp() {
                 selectedTool != null -> ToolWorkspace(
                     tool = selectedTool!!,
                     existing = drafts.firstOrNull { it.id == selectedDraftId },
+                    darkMode = darkMode,
                     onSave = { title, body ->
                         val current = drafts.firstOrNull { it.id == selectedDraftId }
                         val item = SavedDraft(current?.id ?: System.currentTimeMillis(), selectedTool!!.title,
@@ -116,6 +117,7 @@ private fun EdureSearchApp() {
                 )
                 showProjects -> ProjectsScreen(
                     drafts = drafts,
+                    darkMode = darkMode,
                     onBack = { showProjects = false },
                     onOpen = { draft ->
                         selectedDraftId = draft.id
@@ -278,6 +280,7 @@ private fun ToolCard(tool: StudioTool, modifier: Modifier, darkMode: Boolean, on
 private fun ToolWorkspace(
     tool: StudioTool,
     existing: SavedDraft?,
+    darkMode: Boolean,
     onSave: (String, String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -337,10 +340,10 @@ private fun ToolWorkspace(
             }
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(Canvas).padding(20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(if (darkMode) Navy else Canvas).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
-            Text("Studio workspace", color = Muted, fontSize = 13.sp)
+            Text("Studio workspace", color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 13.sp)
         }
         Spacer(Modifier.height(20.dp))
         Surface(color = Navy, shape = RoundedCornerShape(22.dp)) {
@@ -353,19 +356,19 @@ private fun ToolWorkspace(
             }
         }
         Spacer(Modifier.height(18.dp))
-        Text("Workspace", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(tool.description, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Text("Workspace", color = if (darkMode) Color.White else Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(tool.description, color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 13.sp, lineHeight = 19.sp)
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(value = title, onValueChange = { title = it; saved = false },
             modifier = Modifier.fillMaxWidth(), label = { Text("Project title") },
             placeholder = { Text("Enter a title for your work") }, singleLine = true,
-            shape = RoundedCornerShape(14.dp))
+            shape = RoundedCornerShape(14.dp), colors = if (darkMode) OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF66738A), focusedLabelColor = Gold, unfocusedLabelColor = Color(0xFFB7C1D0), cursorColor = Gold) else OutlinedTextFieldDefaults.colors())
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(value = body, onValueChange = { body = it; saved = false },
             modifier = Modifier.fillMaxWidth().heightIn(min = 190.dp),
             label = { Text("Your notes or content") },
             placeholder = { Text("Write, paste or organise your content here…") },
-            shape = RoundedCornerShape(14.dp))
+            shape = RoundedCornerShape(14.dp), colors = if (darkMode) OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF66738A), focusedLabelColor = Gold, unfocusedLabelColor = Color(0xFFB7C1D0), cursorColor = Gold) else OutlinedTextFieldDefaults.colors())
         Spacer(Modifier.height(12.dp))
         Button(onClick = { onSave(title, body); saved = true },
             enabled = title.isNotBlank() || body.isNotBlank(),
@@ -387,12 +390,12 @@ private fun ToolWorkspace(
             Text("Export as PDF")
         }
         Spacer(Modifier.height(12.dp))
-        Surface(color = Color(0xFFFFF5E2), shape = RoundedCornerShape(16.dp)) {
+        Surface(color = if (darkMode) NavySoft else Color(0xFFFFF5E2), shape = RoundedCornerShape(16.dp)) {
             Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
                 Icon(Icons.Default.Info, contentDescription = null, tint = Navy)
                 Spacer(Modifier.width(10.dp))
                 Text("AI generation is not connected yet. This workspace lets you write and save drafts locally; it will not pretend to generate AI results.",
-                    color = Navy, fontSize = 12.sp, lineHeight = 18.sp)
+                    color = if (darkMode) Color.White else Navy, fontSize = 12.sp, lineHeight = 18.sp)
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -406,7 +409,8 @@ private fun ProjectsScreen(
     onOpen: (SavedDraft) -> Unit,
     onRename: (SavedDraft, String) -> Unit,
     onDelete: (SavedDraft) -> Unit,
-    onDuplicate: (SavedDraft) -> Unit
+    onDuplicate: (SavedDraft) -> Unit,
+    darkMode: Boolean
 ) {
     var searchText by remember { mutableStateOf("") }
     var oldestFirst by remember { mutableStateOf(false) }
@@ -421,12 +425,12 @@ private fun ProjectsScreen(
     }.let { matches ->
         if (oldestFirst) matches.sortedBy { it.updatedAt } else matches.sortedByDescending { it.updatedAt }
     }
-    Column(Modifier.fillMaxSize().background(Canvas).padding(20.dp)) {
+    Column(Modifier.fillMaxSize().background(if (darkMode) Navy else Canvas).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
             Column {
-                Text("My Projects", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text("${drafts.size} saved locally on this device", color = Muted, fontSize = 12.sp)
+                Text("My Projects", color = if (darkMode) Color.White else Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text("${drafts.size} saved locally on this device", color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 12.sp)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -439,47 +443,48 @@ private fun ProjectsScreen(
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                colors = if (darkMode) OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Gold, unfocusedBorderColor = Color(0xFF66738A), focusedLabelColor = Gold, unfocusedLabelColor = Color(0xFFB7C1D0), cursorColor = Gold) else OutlinedTextFieldDefaults.colors()
             )
                 Spacer(Modifier.width(8.dp))
                 IconButton(onClick = { oldestFirst = !oldestFirst }) {
                     Icon(
                         if (oldestFirst) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
                         contentDescription = if (oldestFirst) "Oldest first" else "Newest first",
-                        tint = Navy
+                        tint = if (darkMode) Gold else Navy
                     )
                 }
             }
             Spacer(Modifier.height(14.dp))
         }
         if (drafts.isEmpty()) {
-            Surface(color = Color.White, shape = RoundedCornerShape(18.dp)) {
+            Surface(color = if (darkMode) NavySoft else Color.White, shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Gold, modifier = Modifier.size(38.dp))
                     Spacer(Modifier.height(10.dp))
-                    Text("No saved projects yet", color = Ink, fontWeight = FontWeight.Bold)
-                    Text("Open any studio tool and save your first draft.", color = Muted, fontSize = 12.sp)
+                    Text("No saved projects yet", color = if (darkMode) Color.White else Ink, fontWeight = FontWeight.Bold)
+                    Text("Open any studio tool and save your first draft.", color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 12.sp)
                 }
             }
         } else if (visibleDrafts.isEmpty()) {
-            Text("No projects match your search.", color = Muted, modifier = Modifier.padding(12.dp))
+            Text("No projects match your search.", color = if (darkMode) Color(0xFFB7C1D0) else Muted, modifier = Modifier.padding(12.dp))
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 visibleDrafts.forEach { draft ->
-                    Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                    Surface(color = if (darkMode) NavySoft else Color.White, shape = RoundedCornerShape(16.dp)) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Description, contentDescription = null, tint = Gold)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f).clickable { onOpen(draft) }) {
-                                Text(draft.title, color = Ink, fontWeight = FontWeight.SemiBold)
-                                Text(draft.tool, color = Muted, fontSize = 11.sp)
-                                Text(draft.body.take(75).ifBlank { "Empty draft" }, color = Muted, fontSize = 11.sp, maxLines = 2)
+                                Text(draft.title, color = if (darkMode) Color.White else Ink, fontWeight = FontWeight.SemiBold)
+                                Text(draft.tool, color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 11.sp)
+                                Text(draft.body.take(75).ifBlank { "Empty draft" }, color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 11.sp, maxLines = 2)
                             }
                             IconButton(onClick = { pendingRename = draft; renameTitle = draft.title }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Rename project", tint = Navy)
+                                Icon(Icons.Default.Edit, contentDescription = "Rename project", tint = if (darkMode) Gold else Navy)
                             }
                             IconButton(onClick = { onDuplicate(draft) }) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate project", tint = Navy)
+                                Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate project", tint = if (darkMode) Gold else Navy)
                             }
                             IconButton(onClick = {
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -489,7 +494,7 @@ private fun ProjectsScreen(
                                 }
                                 context.startActivity(Intent.createChooser(shareIntent, "Share project"))
                             }) {
-                                Icon(Icons.Default.Share, contentDescription = "Share project", tint = Navy)
+                                Icon(Icons.Default.Share, contentDescription = "Share project", tint = if (darkMode) Gold else Navy)
                             }
                             IconButton(onClick = { pendingDelete = draft }) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = "Delete project", tint = Color(0xFFB54747))
