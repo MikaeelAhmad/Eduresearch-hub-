@@ -262,14 +262,17 @@ private fun EdureSearchApp() {
                     tool = selectedTool!!,
                     existing = drafts.firstOrNull { it.id == selectedDraftId },
                     darkMode = darkMode,
-                    onSave = { title, body ->
+                    onSave = { title, body, onSaved ->
                         val current = drafts.firstOrNull { it.id == selectedDraftId }
                         val itemId = current?.id ?: nextAvailableDraftId(drafts.map { it.id }.toMutableSet())
                         val cleanTitle = title.trim().ifBlank { selectedTool!!.title }
                         val item = SavedDraft(itemId, selectedTool!!.title,
                             cleanTitle, body, System.currentTimeMillis())
                         val updated = (listOf(item) + drafts.filterNot { it.id == item.id }).sortedByDescending { it.updatedAt }
-                        persistDrafts(updated) { selectedDraftId = item.id }
+                        persistDrafts(updated) {
+                            selectedDraftId = item.id
+                            onSaved()
+                        }
                     },
                     onBack = { selectedTool = null; selectedDraftId = null }
                 )
@@ -513,7 +516,7 @@ private fun ToolWorkspace(
     tool: StudioTool,
     existing: SavedDraft?,
     darkMode: Boolean,
-    onSave: (String, String) -> Unit,
+    onSave: (String, String, () -> Unit) -> Unit,
     onBack: () -> Unit
 ) {
     var title by remember(existing?.id, tool.title) { mutableStateOf(existing?.title ?: "") }
@@ -817,10 +820,12 @@ private fun ToolWorkspace(
         Button(onClick = {
             val cleanTitle = title.trim().ifBlank { tool.title }
             title = cleanTitle
-            onSave(cleanTitle, body)
-            savedTitle = cleanTitle
-            savedBody = body
-            saved = true
+            saved = false
+            onSave(cleanTitle, body) {
+                savedTitle = cleanTitle
+                savedBody = body
+                saved = true
+            }
         },
             enabled = title.isNotBlank() || body.isNotBlank(),
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
