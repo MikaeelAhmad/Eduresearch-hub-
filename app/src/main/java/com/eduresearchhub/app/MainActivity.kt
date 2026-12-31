@@ -134,12 +134,6 @@ private fun loadDrafts(context: Context): List<SavedDraft> {
     } catch (_: Exception) { emptyList() }
 }
 
-private fun nextAvailableDraftId(usedIds: MutableSet<Long>): Long {
-    var candidate = System.currentTimeMillis().coerceAtLeast(1L)
-    while (!usedIds.add(candidate)) candidate++
-    return candidate
-}
-
 private fun storeDrafts(context: Context, drafts: List<SavedDraft>) {
     val array = JSONArray()
     drafts.forEach { draft ->
