@@ -129,7 +129,7 @@ private fun loadDrafts(context: Context): List<SavedDraft> {
         (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
             SavedDraft(item.getLong("id"), item.getString("tool"), item.getString("title"),
-                item.getString("body"), item.getLong("updatedAt"))
+                item.getString("body"), item.getLong("updatedAt"), item.optBoolean("favorite", false))
         }.sortedByDescending { it.updatedAt }
     } catch (_: Exception) { emptyList() }
 }
