@@ -6,6 +6,13 @@ import org.junit.Test
 
 class DraftValidationTest {
     @Test
+    fun mergedProjectCountMustStayWithinLocalLimit() {
+        assertEquals(true, canMergeDraftCounts(9_999, 1))
+        assertEquals(false, canMergeDraftCounts(9_999, 2))
+        assertEquals(false, canMergeDraftCounts(-1, 1))
+    }
+
+    @Test
     fun acceptsValidProject() {
         assertNull(validateImportedDraft(1L, "Hausa Translator", "Fassara", "Sannu ƙ, ɗ, ɓ"))
     }
