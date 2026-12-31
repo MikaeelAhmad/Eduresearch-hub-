@@ -32,10 +32,10 @@ An Android-first educational AI and research studio.
 - Export current workspace as PDF or plain text (TXT).
 - Local draft persistence on the Android device, including saved favourite status across app restarts. Save operations now check collection and conservative worst-case JSON escaping size before serializing, then enforce the final JSON size and confirm the synchronous preference write. UI state changes are committed only after storage succeeds, so failed writes do not make unsaved changes appear saved.
 - Recovery safeguard: if the local drafts JSON cannot be read, its raw contents are preserved in a separate private preference before the app accepts later saves. Local loading also rejects payloads over 5,000,000 characters or 10,000 records and preserves the original payload for export rather than parsing an oversized collection.
-- My Projects: open, rename, duplicate, favourite/unfavourite, filter by tool or favourites, search, sort, share as text, and delete with confirmation.
+- My Projects: open, rename (with a 300-character title limit and live character count), duplicate, favourite/unfavourite, filter by tool or favourites, search, sort, share as text, and delete with confirmation.
 - Scrollable project list and compact overflow menu for project actions.
 - Local JSON backup and restore through Android document pickers; restore reads at most 5,000,000 bytes, merges projects without deleting existing local work, validates each record and the combined 10,000-project cap.
-- Automated unit tests for collision-safe project IDs and backup-import validation, executed by GitHub Actions before APK packaging.
+- Automated unit tests for collision-safe project IDs, project-title validation, and backup-import/local-storage validation, executed by GitHub Actions before APK packaging.
 - Native Android PDF export through the system document picker, with wrapped long titles, page-boundary checks for blank lines and body text, page footers, and guaranteed document cleanup after export attempts.
 - Clear-all action when project search and filters return no matches.
 - Branded navy-and-gold Android launcher icon, including adaptive and round icon resources for modern Android launchers.

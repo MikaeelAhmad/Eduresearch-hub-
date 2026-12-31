@@ -6,6 +6,14 @@ import org.junit.Test
 
 class DraftValidationTest {
     @Test
+    fun validatesProjectRenameTitles() {
+        assertEquals(null, validateProjectTitle("My project"))
+        assertEquals(null, validateProjectTitle("  My project  "))
+        assertEquals("Project title is required", validateProjectTitle("   "))
+        assertEquals("Project title must be 300 characters or fewer", validateProjectTitle("x".repeat(301)))
+    }
+
+    @Test
     fun mergedProjectCountMustStayWithinLocalLimit() {
         assertEquals(true, canMergeDraftCounts(9_999, 1))
         assertEquals(false, canMergeDraftCounts(9_999, 2))

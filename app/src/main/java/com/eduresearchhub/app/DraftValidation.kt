@@ -84,3 +84,11 @@ internal fun validateDraftCollectionForStorage(records: List<SavedDraft>): Strin
     }
     return null
 }
+
+
+/** Project titles are trimmed and must contain 1–300 characters. */
+internal fun validateProjectTitle(title: String): String? = when {
+    title.isBlank() -> "Project title is required"
+    title.trim().length > 300 -> "Project title must be 300 characters or fewer"
+    else -> null
+}

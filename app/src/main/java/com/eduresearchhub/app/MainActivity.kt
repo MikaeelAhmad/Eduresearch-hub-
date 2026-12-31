@@ -1039,14 +1039,15 @@ private fun ProjectsScreen(
             text = {
                 OutlinedTextField(
                     value = renameTitle,
-                    onValueChange = { renameTitle = it },
+                    onValueChange = { value -> if (value.length <= 300) renameTitle = value },
                     label = { Text("Project title") },
+                    supportingText = { Text("${renameTitle.length}/300 characters") },
                     singleLine = true
                 )
             },
             confirmButton = {
                 TextButton(
-                    enabled = renameTitle.isNotBlank(),
+                    enabled = renameTitle.isNotBlank() && renameTitle.trim().length <= 300,
                     onClick = {
                         onRename(draft, renameTitle.trim())
                         pendingRename = null
