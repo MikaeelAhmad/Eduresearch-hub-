@@ -402,6 +402,7 @@ private fun ToolWorkspace(
     var savedTitle by remember(existing?.id, tool.title) { mutableStateOf(existing?.title ?: "") }
     var savedBody by remember(existing?.id, tool.title) { mutableStateOf(existing?.body ?: "") }
     var saved by remember { mutableStateOf(false) }
+    var showTemplatePicker by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
     val hasUnsavedChanges = title != savedTitle || body != savedBody
     val requestExit = {
@@ -502,6 +503,15 @@ private fun ToolWorkspace(
             )
         }
         Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = { showTemplatePicker = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Icon(Icons.Default.LibraryBooks, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Choose a writing template")
+        }
         Button(onClick = { onSave(title, body); savedTitle = title; savedBody = body; saved = true },
             enabled = title.isNotBlank() || body.isNotBlank(),
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
@@ -531,6 +541,32 @@ private fun ToolWorkspace(
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+    if (showTemplatePicker) {
+        AlertDialog(
+            onDismissRequest = { showTemplatePicker = false },
+            title = { Text("Choose a template for " + tool.title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    templatesFor(tool.title).forEach { template ->
+                        OutlinedButton(
+                            onClick = {
+                                body = if (body.isBlank()) template.content else body.trimEnd() + "\\n\\n" + template.content
+                                saved = false
+                                showTemplatePicker = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(template.name, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTemplatePicker = false }) { Text("Close") }
+            }
+        )
     }
     if (showExitConfirmation) {
         AlertDialog(
