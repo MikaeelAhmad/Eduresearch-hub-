@@ -791,16 +791,19 @@ private fun ProjectsScreen(
                 }
                 val array = root.optJSONArray("projects") ?: throw IllegalArgumentException("Backup projects are missing")
                 if (array.length() > 10000) throw IllegalArgumentException("Backup contains too many projects")
+                val importedIds = mutableSetOf<Long>()
                 val imported = (0 until array.length()).map { index ->
                     val item = array.getJSONObject(index)
                     val id = item.getLong("id")
-                    val tool = item.getString("tool").take(120)
-                    val title = item.getString("title").take(300)
+                    val tool = item.getString("tool")
+                    val title = item.getString("title")
                     val body = item.getString("body")
-                    validateImportedDraft(id, tool, title, body)?.let { reason ->
+                    val updatedAt = item.optLong("updatedAt", System.currentTimeMillis())
+                    validateBackupDraftRecord(id, tool, title, body, updatedAt, importedIds)?.let { reason ->
                         throw IllegalArgumentException("Backup contains invalid project data: $reason")
                     }
-                    SavedDraft(id, tool, title, body, item.optLong("updatedAt", System.currentTimeMillis()), item.optBoolean("favorite", false))
+                    importedIds.add(id)
+                    SavedDraft(id, tool, title, body, updatedAt, item.optBoolean("favorite", false))
                 }
                 onImport(imported)
                 Toast.makeText(context, "${imported.size} project(s) restored", Toast.LENGTH_SHORT).show()
