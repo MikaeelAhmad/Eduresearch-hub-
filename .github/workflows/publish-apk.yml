@@ -2,8 +2,12 @@ name: Publish Android APK
 
 on:
   push:
-    branches: [ "main" ]
+    tags: [ "v*" ]
   workflow_dispatch:
+
+concurrency:
+  group: publish-android-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
