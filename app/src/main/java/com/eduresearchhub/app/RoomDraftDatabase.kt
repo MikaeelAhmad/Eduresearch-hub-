@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 
 @Entity(tableName = "saved_drafts")
 data class SavedDraftEntity(
@@ -84,7 +85,17 @@ suspend fun migrateLegacyDrafts(context: Context, database: RoomDraftDatabase): 
             if (dao.isMigrationComplete("legacy_preferences") == true) {
                 return@withContext dao.getAll().map { it.toDraft() }
             }
-            // loadDrafts preserves a recovery copy if the old JSON is damaged.
+            // Validate the JSON container before accepting loadDrafts' safe empty fallback.
+            // Otherwise malformed legacy JSON could be mistaken for a legitimate empty store.
+            val preferences = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
+            val raw = preferences.getString("drafts", "[]") ?: "[]"
+            check(isLocalDraftPayloadWithinLimits(raw.length, 0)) {
+                "Legacy projects exceed the supported recovery limits"
+            }
+            val legacyArray = JSONArray(raw)
+            check(isLocalDraftPayloadWithinLimits(raw.length, legacyArray.length())) {
+                "Legacy project count exceeds the supported recovery limits"
+            }
             val legacy = loadDrafts(context)
             dao.migrateLegacy(legacy.map { it.toEntity() })
             dao.getAll().map { it.toDraft() }

@@ -9,8 +9,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -76,7 +74,8 @@ class RoomLegacyMigrationTest {
         assertEquals(1, restored.size)
         assertEquals(99L, restored.single().id)
         assertEquals("New Room project", restored.single().title)
-        assertEquals(legacy, preferences().getString("drafts_recovery", null) ?: legacy)
+        assertEquals("[]", preferences().getString("drafts", null))
+        assertEquals(1, database.drafts().getAll().size)
     }
 
     @Test
