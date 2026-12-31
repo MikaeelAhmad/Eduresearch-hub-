@@ -45,6 +45,62 @@ private val Muted = Color(0xFF6D7788)
 data class StudioTool(val title: String, val subtitle: String, val icon: ImageVector, val description: String)
 data class SavedDraft(val id: Long, val tool: String, val title: String, val body: String, val updatedAt: Long)
 
+private data class WorkspaceTemplate(val name: String, val content: String)
+
+private fun templatesFor(tool: String): List<WorkspaceTemplate> = when (tool) {
+    "AI Article Writer" -> listOf(
+        WorkspaceTemplate("Educational article", "TITLE:\n\nINTRODUCTION\n\nMain discussion\n\nExamples and evidence\n\nCONCLUSION\n\nREFERENCES (verify every source)"),
+        WorkspaceTemplate("Academic essay", "TITLE:\n\nTHESIS STATEMENT\n\nINTRODUCTION\n\nARGUMENT 1\n\nARGUMENT 2\n\nCOUNTERARGUMENT\n\nCONCLUSION\n\nREFERENCES"),
+        WorkspaceTemplate("Report", "REPORT TITLE\nDate: \nPrepared by: \n\n1. EXECUTIVE SUMMARY\n\n2. BACKGROUND\n\n3. FINDINGS\n\n4. RECOMMENDATIONS\n\n5. CONCLUSION")
+    )
+    "Research Assistant" -> listOf(
+        WorkspaceTemplate("Research proposal", "RESEARCH TITLE\n\n1. BACKGROUND TO THE STUDY\n\n2. STATEMENT OF THE PROBLEM\n\n3. AIM AND OBJECTIVES\n\n4. RESEARCH QUESTIONS\n\n5. SIGNIFICANCE\n\n6. METHODOLOGY\n\n7. REFERENCES (verify sources)"),
+        WorkspaceTemplate("Literature review", "TOPIC:\n\nSCOPE AND SEARCH STRATEGY\n\nTHEME 1\n\nTHEME 2\n\nAREAS OF AGREEMENT\n\nRESEARCH GAPS\n\nSUMMARY\n\nVERIFIED REFERENCES"),
+        WorkspaceTemplate("Source evaluation", "SOURCE TITLE:\nAUTHOR / ORGANISATION:\nPUBLICATION DATE:\nURL / IDENTIFIER:\n\nMAIN CLAIMS:\n\nEVIDENCE PROVIDED:\n\nLIMITATIONS / BIAS:\n\nRELEVANCE TO MY RESEARCH:")
+    )
+    "Book Creator" -> listOf(
+        WorkspaceTemplate("Book outline", "BOOK TITLE\nSubtitle:\nAuthor:\n\nPREFACE\n\nTABLE OF CONTENTS\n1. Chapter One\n2. Chapter Two\n3. Chapter Three\n\nCONCLUSION\n\nABOUT THE AUTHOR"),
+        WorkspaceTemplate("Chapter draft", "CHAPTER TITLE\n\nLEARNING / READING OBJECTIVES\n\nINTRODUCTION\n\nSECTION 1\n\nSECTION 2\n\nKEY TAKEAWAYS\n\nCHAPTER SUMMARY"),
+        WorkspaceTemplate("Non-fiction book plan", "BOOK CONCEPT:\nTARGET READERS:\nPURPOSE:\n\nPART ONE\n\nPART TWO\n\nPART THREE\n\nRESEARCH NEEDED:\n\nEDITORIAL NOTES:")
+    )
+    "Hausa Translator" -> listOf(
+        WorkspaceTemplate("Hausa to English", "HAUSA ORIGINAL:\n\nENGLISH TRANSLATION:\n\nNOTES ON CONTEXT / IDIOMS:\n\nTERMS TO VERIFY:"),
+        WorkspaceTemplate("English to Hausa", "ENGLISH ORIGINAL:\n\nFASSARAR HAUSA:\n\nBAYANIN MA'ANA DA MAHALLI:\n\nKALMOMIN DA ZA A TABBATAR:"),
+        WorkspaceTemplate("Proofreading", "ORIGINAL TEXT:\n\nCORRECTED TEXT:\n\nGRAMMAR / SPELLING NOTES:\n\nMEANING TO PRESERVE:")
+    )
+    "Lesson Creator" -> listOf(
+        WorkspaceTemplate("Lesson plan", "SUBJECT:\nTOPIC:\nCLASS / LEVEL:\nDURATION:\nDATE:\n\nLEARNING OBJECTIVES:\n\nTEACHING MATERIALS:\n\nINTRODUCTION:\n\nTEACHER ACTIVITIES:\n\nLEARNER ACTIVITIES:\n\nASSESSMENT:\n\nHOMEWORK:"),
+        WorkspaceTemplate("Scheme of work", "TERM:\nCLASS:\nSUBJECT:\n\nWEEK | TOPIC | LEARNING OUTCOMES | RESOURCES | ASSESSMENT\n\n"),
+        WorkspaceTemplate("Practical lesson", "SKILL / PRACTICAL TOPIC:\nSAFETY PRECAUTIONS:\nTOOLS AND MATERIALS:\n\nDEMONSTRATION STEPS:\n1. \n2. \n3. \n\nLEARNER PRACTICE:\nASSESSMENT RUBRIC:")
+    )
+    "Quiz Generator" -> listOf(
+        WorkspaceTemplate("Multiple-choice quiz", "QUIZ TITLE:\nSUBJECT / TOPIC:\nTIME ALLOWED:\nINSTRUCTIONS:\n\n1. Question\nA. Option\nB. Option\nC. Option\nD. Option\n\nANSWER KEY:\n1. \n\nMARKING GUIDE:"),
+        WorkspaceTemplate("Mixed assessment", "ASSESSMENT TITLE:\n\nSECTION A — TRUE / FALSE\n1. \n\nSECTION B — FILL IN THE BLANKS\n1. \n\nSECTION C — SHORT ANSWER\n1. \n\nANSWER KEY AND MARKS:"),
+        WorkspaceTemplate("Essay marking guide", "QUESTION:\n\nEXPECTED POINTS:\n1. \n2. \n3. \n\nMARK ALLOCATION:\nCONTENT: /\nORGANISATION: /\nLANGUAGE: /\nTOTAL: /\n\nACCEPTABLE ALTERNATIVES:")
+    )
+    "Islamic Knowledge" -> listOf(
+        WorkspaceTemplate("Qur'an study notes", "TOPIC:\n\nQUR'AN VERSE (Arabic text and exact reference):\n\nTRANSLATION (identify translator):\n\nTAFSIR SOURCE:\n\nLESSONS AND REFLECTIONS:\n\nVERIFY TEXT AND REFERENCE BEFORE SHARING."),
+        WorkspaceTemplate("Hadith study notes", "TOPIC:\n\nHADITH TEXT (verify exact wording):\n\nCOLLECTION AND REFERENCE:\n\nGRADING (only if reliably sourced):\n\nSCHOLARLY EXPLANATION:\n\nBENEFITS AND LESSONS:\n\nNOTE DIFFERENCES OF OPINION WHERE RELEVANT."),
+        WorkspaceTemplate("Islamic topic outline", "TOPIC:\n\nQUR'AN EVIDENCE (verified):\n\nHADITH EVIDENCE (verified):\n\nSCHOLARLY VIEWS AND SOURCES:\n\nPRACTICAL LESSONS:\n\nPOINTS REQUIRING FURTHER VERIFICATION:")
+    )
+    "Social Media Content" -> listOf(
+        WorkspaceTemplate("Educational post", "HOOK / OPENING:\n\nMAIN MESSAGE:\n\nKEY POINTS:\n1. \n2. \n3. \n\nCALL TO ACTION:\n\nHASHTAGS:"),
+        WorkspaceTemplate("Awareness campaign", "CAMPAIGN NAME:\nAUDIENCE:\nOBJECTIVE:\n\nCORE MESSAGE:\n\nPOST 1 — AWARENESS:\n\nPOST 2 — EDUCATION:\n\nPOST 3 — ACTION:\n\nHASHTAGS:"),
+        WorkspaceTemplate("Short caption", "OPENING LINE:\n\nCAPTION:\n\nQUESTION / CALL TO ACTION:\n\nHASHTAGS:")
+    )
+    "AI Image Creator" -> listOf(
+        WorkspaceTemplate("Educational illustration brief", "SUBJECT:\nLEARNING OBJECTIVE:\nVISUAL STYLE:\nCOMPOSITION:\nCOLOURS:\nTEXT TO INCLUDE:\nAUDIENCE:\nAVOID / EXCLUSIONS:"),
+        WorkspaceTemplate("Poster brief", "POSTER TITLE:\nMAIN MESSAGE:\nSUPPORTING TEXT:\nTARGET AUDIENCE:\nLAYOUT:\nBRAND COLOURS:\nFORMAT / ASPECT RATIO:\nSPELLING CHECK:"),
+        WorkspaceTemplate("Book cover brief", "BOOK TITLE:\nAUTHOR:\nGENRE / SUBJECT:\nCENTRAL VISUAL:\nMOOD:\nCOLOUR PALETTE:\nFRONT COVER TEXT:\nTRIM SIZE:")
+    )
+    "Video Script Creator" -> listOf(
+        WorkspaceTemplate("Explainer video", "VIDEO TITLE:\nTARGET AUDIENCE:\nDURATION:\n\nHOOK (0–10 seconds):\n\nINTRODUCTION:\n\nSCENE 1 — VISUAL / NARRATION:\n\nSCENE 2 — VISUAL / NARRATION:\n\nCONCLUSION:\n\nCALL TO ACTION:"),
+        WorkspaceTemplate("Short-form video", "HOOK:\n\nSCENE 1:\nVISUAL:\nVOICEOVER:\n\nSCENE 2:\nVISUAL:\nVOICEOVER:\n\nENDING / CTA:"),
+        WorkspaceTemplate("Documentary outline", "WORKING TITLE:\nCENTRAL QUESTION:\n\nOPENING SEQUENCE:\n\nBACKGROUND AND CONTEXT:\n\nINTERVIEWS / EVIDENCE NEEDED:\n\nSTORY DEVELOPMENT:\n\nCONCLUSION:\n\nFACT-CHECKING NOTES:")
+    )
+    else -> emptyList()
+}
+
 private val studioTools = listOf(
     StudioTool("AI Article Writer", "Essays, reports and articles", Icons.Default.Article, "Create structured educational articles, essays, reports and stories."),
     StudioTool("Research Assistant", "Explore topics and sources", Icons.Default.Search, "Organise research questions, summaries and citations. Sources must be verified and never invented."),
