@@ -55,3 +55,8 @@ internal fun validateBackupDraftRecord(
         else if (id in existingIds) "Project ID is duplicated"
         else null
 }
+
+/** Prevents a backup merge from exceeding the local project cap. */
+internal fun canMergeDraftCounts(existingCount: Int, incomingCount: Int): Boolean =
+    existingCount >= 0 && incomingCount >= 0 && existingCount <= MAX_LOCAL_DRAFT_RECORDS &&
+        incomingCount <= MAX_LOCAL_DRAFT_RECORDS - existingCount
