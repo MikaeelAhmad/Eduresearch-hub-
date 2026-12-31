@@ -393,6 +393,7 @@ private fun ProjectsScreen(
     onDuplicate: (SavedDraft) -> Unit
 ) {
     var searchText by remember { mutableStateOf("") }
+    var pendingDelete by remember { mutableStateOf<SavedDraft?>(null) }
     val visibleDrafts = drafts.filter {
         it.title.contains(searchText, ignoreCase = true) ||
             it.tool.contains(searchText, ignoreCase = true) ||
@@ -445,7 +446,7 @@ private fun ProjectsScreen(
                             IconButton(onClick = { onDuplicate(draft) }) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate project", tint = Navy)
                             }
-                            IconButton(onClick = { onDelete(draft) }) {
+                            IconButton(onClick = { pendingDelete = draft }) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = "Delete project", tint = Color(0xFFB54747))
                             }
                         }
@@ -453,5 +454,21 @@ private fun ProjectsScreen(
                 }
             }
         }
+    }
+    pendingDelete?.let { draft ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete project?") },
+            text = { Text("“${draft.title}” will be removed from this device. This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(draft)
+                    pendingDelete = null
+                }) { Text("Delete", color = Color(0xFFB54747)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+            }
+        )
     }
 }
