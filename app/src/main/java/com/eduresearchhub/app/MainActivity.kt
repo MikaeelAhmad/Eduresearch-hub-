@@ -410,6 +410,20 @@ private fun ToolWorkspace(
     }
     BackHandler { requestExit() }
     val context = LocalContext.current
+    val textLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            try {
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("Unable to open selected file")
+                output.bufferedWriter(Charsets.UTF_8).use {
+                    it.write((title.ifBlank { tool.title }) + "\\n" + tool.title + "\\n\\n" + body)
+                }
+                Toast.makeText(context, "Text document exported.", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(context, "Unable to export text document.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) {
             try {
@@ -521,6 +535,17 @@ private fun ToolWorkspace(
         }
         if (saved) Text("Saved on this device.", color = Color(0xFF26734D), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = { textLauncher.launch((title.ifBlank { tool.title }).take(50) + ".txt") },
+            enabled = body.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Icon(Icons.Default.TextSnippet, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Export as TXT")
+        }
+        Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = { pdfLauncher.launch((title.ifBlank { tool.title }).replace(Regex("[^A-Za-z0-9 _-]"), "").take(50) + ".pdf") },
             enabled = body.isNotBlank(),
