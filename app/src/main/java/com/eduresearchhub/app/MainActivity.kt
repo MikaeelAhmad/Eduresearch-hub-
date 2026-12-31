@@ -2,6 +2,11 @@ package com.eduresearchhub.app
 
 import android.content.Context
 import android.os.Bundle
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.activity.ComponentActivity
@@ -258,6 +263,45 @@ private fun ToolWorkspace(
     var title by remember(existing?.id, tool.title) { mutableStateOf(existing?.title ?: "") }
     var body by remember(existing?.id, tool.title) { mutableStateOf(existing?.body ?: "") }
     var saved by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) {
+            try {
+                val document = PdfDocument()
+                val pageWidth = 595
+                val pageHeight = 842
+                val margin = 48f
+                val titlePaint = Paint().apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textSize = 20f; color = android.graphics.Color.rgb(16, 27, 50) }
+                val bodyPaint = Paint().apply { textSize = 11f; color = android.graphics.Color.rgb(35, 45, 60) }
+                val lines = body.split("\\n").flatMap { paragraph ->
+                    if (paragraph.isBlank()) listOf("") else paragraph.chunked(85)
+                }
+                var pageNumber = 1
+                var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                var y = 70f
+                page.canvas.drawText(title.ifBlank { tool.title }, margin, y, titlePaint)
+                y += 38f
+                page.canvas.drawText(tool.title, margin, y, bodyPaint)
+                y += 28f
+                for (line in lines) {
+                    if (y > pageHeight - 55f) {
+                        document.finishPage(page)
+                        pageNumber++
+                        page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+                        y = 60f
+                    }
+                    page.canvas.drawText(line.take(95), margin, y, bodyPaint)
+                    y += 17f
+                }
+                page.canvas.drawText("EdureSearch Hub - Digital AI Studio", margin, pageHeight - 28f, bodyPaint)
+                document.finishPage(page)
+                context.contentResolver.openOutputStream(uri)?.use { document.writeTo(it) }
+                document.close()
+            } catch (_: Exception) {
+                // The document picker and Android system handle destination access.
+            }
+        }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(Canvas).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
@@ -296,6 +340,17 @@ private fun ToolWorkspace(
             Text("Save to My Projects")
         }
         if (saved) Text("Saved on this device.", color = Color(0xFF26734D), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = { pdfLauncher.launch((title.ifBlank { tool.title }).replace(Regex("[^A-Za-z0-9 _-]"), "").take(50) + ".pdf") },
+            enabled = body.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Icon(Icons.Default.PictureAsPdf, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Export as PDF")
+        }
         Spacer(Modifier.height(12.dp))
         Surface(color = Color(0xFFFFF5E2), shape = RoundedCornerShape(16.dp)) {
             Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
