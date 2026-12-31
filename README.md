@@ -56,7 +56,7 @@ An Android-first educational AI and research studio.
 - The ten tool workspaces are currently editable local workspaces, not connected AI services.
 - AI text generation, live research and source verification, image generation, and video generation are not implemented.
 - Authentication, cloud sync, and multi-device backup are not implemented.
-- Local drafts currently use private app preferences; a Room database migration remains future work. The About screen warns users that uninstalling may erase local drafts and recommends exporting backups. JSON backup/restore is implemented, but should still be tested with real user backups on multiple devices.
+- Saved projects now use a Room SQLite database. On first launch after upgrade, the app imports valid legacy preference records in a database transaction, checks stored row count and all fields, and only then marks migration complete. The original preference JSON is retained as a recovery source; malformed records are preserved by the recovery-copy safeguard. If migration verification fails, the app does not mark migration complete or discard the legacy copy. The About screen warns users that uninstalling may erase local drafts and recommends exporting backups. JSON backup/restore is implemented, but should still be tested with real user backups on multiple devices.
 - PDF export is implemented for the current workspace. Final document layout, long-document edge cases, and Hausa typography still need device testing.
 - The current APK is a debug build for testing, not a signed production release.
 

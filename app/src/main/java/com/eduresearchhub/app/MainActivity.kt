@@ -27,6 +27,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -122,7 +126,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun loadDrafts(context: Context): List<SavedDraft> {
+internal fun loadDrafts(context: Context): List<SavedDraft> {
     val raw = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
         .getString("drafts", "[]") ?: "[]"
     fun preserveRecoveryCopy() {
@@ -216,7 +220,26 @@ private fun EdureSearchApp() {
     var showProjects by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var darkMode by remember { mutableStateOf(context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) }
-    var drafts by remember { mutableStateOf(loadDrafts(context)) }
+    val database = remember { RoomDraftDatabase.get(context) }
+    val scope = rememberCoroutineScope()
+    var drafts by remember { mutableStateOf(emptyList<SavedDraft>()) }
+    var storageReady by remember { mutableStateOf(false) }
+
+    LaunchedEffect(database) {
+        drafts = withContext(Dispatchers.IO) { migrateLegacyDrafts(context, database) }
+        storageReady = true
+    }
+
+    fun persistDrafts(updated: List<SavedDraft>, successMessage: String? = null, afterSave: () -> Unit = {}) {
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) { saveDraftsToRoom(database, updated) }
+            if (saved) {
+                drafts = updated
+                afterSave()
+                if (successMessage != null) Toast.makeText(context, successMessage, Toast.LENGTH_SHORT).show()
+            } else Toast.makeText(context, "Could not save projects to the database. Your previous local backup remains preserved.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     BackHandler(enabled = showProjects) {
         showProjects = false
@@ -227,7 +250,13 @@ private fun EdureSearchApp() {
         else lightColorScheme(primary = Navy, secondary = Gold, background = Canvas, surface = Color.White)
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            when {
+            if (!storageReady) {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    CircularProgressIndicator(color = Gold)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Preparing your saved projects…", color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
+                }
+            } else when {
                 selectedTool != null -> ToolWorkspace(
                     tool = selectedTool!!,
                     existing = drafts.firstOrNull { it.id == selectedDraftId },
@@ -239,10 +268,7 @@ private fun EdureSearchApp() {
                         val item = SavedDraft(itemId, selectedTool!!.title,
                             cleanTitle, body, System.currentTimeMillis())
                         val updated = (listOf(item) + drafts.filterNot { it.id == item.id }).sortedByDescending { it.updatedAt }
-                        if (storeDrafts(context, updated)) {
-                            drafts = updated
-                            selectedDraftId = item.id
-                        }
+                        persistDrafts(updated) { selectedDraftId = item.id }
                     },
                     onBack = { selectedTool = null; selectedDraftId = null }
                 )
@@ -259,17 +285,17 @@ private fun EdureSearchApp() {
                         val updated = drafts.map { item ->
                             if (item.id == draft.id) item.copy(title = newTitle, updatedAt = System.currentTimeMillis()) else item
                         }.sortedByDescending { it.updatedAt }
-                        if (storeDrafts(context, updated)) drafts = updated
+                        persistDrafts(updated)
                     },
                     onDelete = { draft ->
                         val updated = drafts.filterNot { it.id == draft.id }
-                        if (storeDrafts(context, updated)) drafts = updated
+                        persistDrafts(updated)
                     },
                     onToggleFavorite = { draft ->
                         val updated = drafts.map { item ->
                             if (item.id == draft.id) item.copy(favorite = !item.favorite, updatedAt = System.currentTimeMillis()) else item
                         }
-                        if (storeDrafts(context, updated)) drafts = updated
+                        persistDrafts(updated)
                     },
                     onDuplicate = { draft ->
                         val copy = draft.copy(
@@ -278,7 +304,7 @@ private fun EdureSearchApp() {
                             updatedAt = System.currentTimeMillis()
                         )
                         val updated = (listOf(copy) + drafts).sortedByDescending { it.updatedAt }
-                        if (storeDrafts(context, updated)) drafts = updated
+                        persistDrafts(updated)
                     },
                     onImport = { imported ->
                         if (!canMergeDraftCounts(drafts.size, imported.size)) {
@@ -290,8 +316,7 @@ private fun EdureSearchApp() {
                             else item.copy(id = nextAvailableDraftId(usedIds))
                         }
                         val updated = (safeImported + drafts).sortedByDescending { it.updatedAt }
-                        if (storeDrafts(context, updated)) drafts = updated
-                        else throw IllegalStateException("The restored projects could not be saved. Your existing projects have not been changed.")
+                        persistDrafts(updated, "${imported.size} project(s) restored")
                     }
                 )
                 else -> Dashboard(
@@ -847,7 +872,6 @@ private fun ProjectsScreen(
                     SavedDraft(id, tool, title, body, updatedAt, item.optBoolean("favorite", false))
                 }
                 onImport(imported)
-                Toast.makeText(context, "${imported.size} project(s) restored", Toast.LENGTH_SHORT).show()
             } catch (error: Exception) {
                 Toast.makeText(context, "Restore failed: ${error.localizedMessage ?: "invalid backup"}", Toast.LENGTH_LONG).show()
             }
