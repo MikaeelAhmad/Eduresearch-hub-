@@ -381,15 +381,33 @@ private fun ProjectsScreen(
     onDelete: (SavedDraft) -> Unit,
     onDuplicate: (SavedDraft) -> Unit
 ) {
+    var searchText by remember { mutableStateOf("") }
+    val visibleDrafts = drafts.filter {
+        it.title.contains(searchText, ignoreCase = true) ||
+            it.tool.contains(searchText, ignoreCase = true) ||
+            it.body.contains(searchText, ignoreCase = true)
+    }
     Column(Modifier.fillMaxSize().background(Canvas).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") }
             Column {
                 Text("My Projects", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text("Saved privately on this device", color = Muted, fontSize = 12.sp)
+                Text("${drafts.size} saved locally on this device", color = Muted, fontSize = 12.sp)
             }
         }
         Spacer(Modifier.height(16.dp))
+        if (drafts.isNotEmpty()) {
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Search saved projects…") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(Modifier.height(14.dp))
+        }
         if (drafts.isEmpty()) {
             Surface(color = Color.White, shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -399,9 +417,11 @@ private fun ProjectsScreen(
                     Text("Open any studio tool and save your first draft.", color = Muted, fontSize = 12.sp)
                 }
             }
+        } else if (visibleDrafts.isEmpty()) {
+            Text("No projects match your search.", color = Muted, modifier = Modifier.padding(12.dp))
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                drafts.forEach { draft ->
+                visibleDrafts.forEach { draft ->
                     Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Description, contentDescription = null, tint = Gold)
