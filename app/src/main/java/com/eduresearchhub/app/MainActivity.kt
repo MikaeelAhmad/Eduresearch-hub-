@@ -124,21 +124,44 @@ class MainActivity : ComponentActivity() {
 private fun loadDrafts(context: Context): List<SavedDraft> {
     val raw = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
         .getString("drafts", "[]") ?: "[]"
+    fun preserveRecoveryCopy() {
+        // Keep the first recovery copy intact until the user explicitly exports it.
+        val prefs = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
+        if (prefs.getString("drafts_recovery", null) == null) {
+            prefs.edit()
+                .putString("drafts_recovery", raw)
+                .putLong("drafts_recovery_saved_at", System.currentTimeMillis())
+                .apply()
+        }
+    }
     return try {
         val array = JSONArray(raw)
-        (0 until array.length()).map { index ->
-            val item = array.getJSONObject(index)
-            SavedDraft(item.getLong("id"), item.getString("tool"), item.getString("title"),
-                item.getString("body"), item.getLong("updatedAt"), item.optBoolean("favorite", false))
-        }.sortedByDescending { it.updatedAt }
+        val recovered = mutableListOf<SavedDraft>()
+        var invalidRecords = false
+        for (index in 0 until array.length()) {
+            try {
+                val item = array.getJSONObject(index)
+                val id = item.getLong("id")
+                val tool = item.getString("tool")
+                val title = item.getString("title")
+                val body = item.getString("body")
+                val updatedAt = item.getLong("updatedAt")
+                if (validateImportedDraft(id, tool, title, body) != null || updatedAt < 0L ||
+                    recovered.any { it.id == id }) {
+                    invalidRecords = true
+                } else {
+                    recovered.add(SavedDraft(id, tool, title, body, updatedAt, item.optBoolean("favorite", false)))
+                }
+            } catch (_: Exception) {
+                invalidRecords = true
+            }
+        }
+        if (invalidRecords) preserveRecoveryCopy()
+        recovered.sortedByDescending { it.updatedAt }
     } catch (_: Exception) {
         // Preserve the original payload before returning an empty list. This prevents
         // the next save from silently overwriting a damaged local drafts record.
-        context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
-            .edit()
-            .putString("drafts_recovery", raw)
-            .putLong("drafts_recovery_saved_at", System.currentTimeMillis())
-            .apply()
+        preserveRecoveryCopy()
         emptyList()
     }
 }
