@@ -282,7 +282,7 @@ private fun ToolWorkspace(
                 val margin = 48f
                 val titlePaint = Paint().apply { typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textSize = 20f; color = android.graphics.Color.rgb(16, 27, 50) }
                 val bodyPaint = Paint().apply { textSize = 11f; color = android.graphics.Color.rgb(35, 45, 60) }
-                val paragraphs = body.split("\\n")
+                val paragraphs = body.split('\n')
                 var pageNumber = 1
                 var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
                 var y = 70f
