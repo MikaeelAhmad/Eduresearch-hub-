@@ -433,7 +433,6 @@ private fun ProjectsScreen(
                 OutlinedTextField(
                 value = searchText,
                 onValueChange = { searchText = it },
-                modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("Search saved projects…") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
