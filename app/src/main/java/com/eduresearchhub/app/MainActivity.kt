@@ -179,7 +179,7 @@ private fun loadDrafts(context: Context): List<SavedDraft> {
 private fun storeDrafts(context: Context, drafts: List<SavedDraft>): Boolean {
     // Reserve the worst-case JSON escape expansion (\uXXXX) before allocating the JSON array.
     val estimatedJsonChars = drafts.sumOf {
-        (it.tool.length.toLong() + it.title.length.toLong() + it.body.length.toLong()) * 6L + 256L
+        estimateDraftJsonChars(it.tool, it.title, it.body)
     }
     if (!canStoreDraftCollection(drafts.size, estimatedJsonChars)) {
         Toast.makeText(context, "Cannot save: local project storage limit reached. Export a backup or remove old projects.", Toast.LENGTH_LONG).show()

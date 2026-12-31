@@ -64,3 +64,8 @@ internal fun canMergeDraftCounts(existingCount: Int, incomingCount: Int): Boolea
 /** Pre-checks local draft text size before JSON is assembled or persisted. */
 internal fun canStoreDraftCollection(recordCount: Int, estimatedTextChars: Long): Boolean =
     recordCount in 0..MAX_LOCAL_DRAFT_RECORDS && estimatedTextChars in 0L..MAX_LOCAL_DRAFTS_JSON_CHARS.toLong()
+
+
+/** Conservative pre-allocation estimate for JSON strings, including worst-case escaping. */
+internal fun estimateDraftJsonChars(tool: String, title: String, body: String): Long =
+    (tool.length.toLong() + title.length.toLong() + body.length.toLong()) * 6L + 256L

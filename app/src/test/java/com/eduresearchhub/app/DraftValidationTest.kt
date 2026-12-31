@@ -25,6 +25,13 @@ class DraftValidationTest {
     }
 
     @Test
+    fun estimatesWorstCaseJsonEscapingAndOverhead() {
+        assertEquals(256L, estimateDraftJsonChars("", "", ""))
+        assertEquals(262L, estimateDraftJsonChars("x", "", ""))
+        assertEquals(262L, estimateDraftJsonChars("", "", "x"))
+    }
+
+    @Test
     fun acceptsValidProject() {
         assertNull(validateImportedDraft(1L, "Hausa Translator", "Fassara", "Sannu ƙ, ɗ, ɓ"))
     }
