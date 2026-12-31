@@ -30,6 +30,14 @@ jobs:
         run: gradle :app:lintDebug
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest
+      - name: Run Room migration tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: gradle :app:connectedDebugAndroidTest
       - name: Build debug APK
         run: gradle :app:assembleDebug
       - name: Upload Android lint report
@@ -38,6 +46,13 @@ jobs:
         with:
           name: eduresearch-hub-lint-report
           path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+      - name: Upload Room instrumentation test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eduresearch-hub-room-test-report
+          path: app/build/reports/androidTests/connected/
           if-no-files-found: ignore
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
