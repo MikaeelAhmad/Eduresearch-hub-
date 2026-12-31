@@ -533,11 +533,6 @@ private fun ToolWorkspace(
     var aiSetupUrl by remember { mutableStateOf("") }
     var aiSetupKey by remember { mutableStateOf("") }
     val researchScope = rememberCoroutineScope()
-    val aiConfigured = remember {
-        val prefs = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
-        !prefs.getString("supabase_url", null).isNullOrBlank() &&
-            !prefs.getString("supabase_anon_key", null).isNullOrBlank()
-    }
     val hasUnsavedChanges = title != savedTitle || body != savedBody
     val requestExit = {
         if (hasUnsavedChanges) showExitConfirmation = true else onBack()
