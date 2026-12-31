@@ -490,7 +490,7 @@ private fun ProjectsScreen(
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_SUBJECT, draft.title)
-                                    putExtra(Intent.EXTRA_TEXT, "${draft.title}\\n${draft.tool}\\n\\n${draft.body}")
+                                    putExtra(Intent.EXTRA_TEXT, "${draft.title}\n${draft.tool}\n\n${draft.body}")
                                 }
                                 context.startActivity(Intent.createChooser(shareIntent, "Share project"))
                             }) {
