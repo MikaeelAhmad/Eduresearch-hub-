@@ -381,7 +381,7 @@ private fun Dashboard(
             title = { Text("About EdureSearch Hub") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Digital AI Studio  •  Version 0.2.1", fontWeight = FontWeight.SemiBold)
+                    Text("Digital AI Studio  •  Version 0.2.3", fontWeight = FontWeight.SemiBold)
                     Text("A local-first educational writing, learning and research workspace.")
                     Text("Currently available: ten editable workspaces, local projects, templates, PDF/TXT export, JSON backup and restore.")
                     Text("Not yet connected: AI generation, live web research, image/video generation, user accounts and cloud sync.")
