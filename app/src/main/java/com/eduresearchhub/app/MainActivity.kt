@@ -142,6 +142,14 @@ private fun EdureSearchApp() {
                         )
                         drafts = (listOf(copy) + drafts).sortedByDescending { it.updatedAt }
                         storeDrafts(context, drafts)
+                    },
+                    onImport = { imported ->
+                        val existingIds = drafts.map { it.id }.toSet()
+                        val safeImported = imported.map { item ->
+                            if (item.id in existingIds) item.copy(id = System.nanoTime() + item.id) else item
+                        }
+                        drafts = (safeImported + drafts).sortedByDescending { it.updatedAt }
+                        storeDrafts(context, drafts)
                     }
                 )
                 else -> Dashboard(
@@ -410,6 +418,7 @@ private fun ProjectsScreen(
     onRename: (SavedDraft, String) -> Unit,
     onDelete: (SavedDraft) -> Unit,
     onDuplicate: (SavedDraft) -> Unit,
+    onImport: (List<SavedDraft>) -> Unit,
     darkMode: Boolean
 ) {
     var searchText by remember { mutableStateOf("") }
@@ -418,6 +427,54 @@ private fun ProjectsScreen(
     var pendingRename by remember { mutableStateOf<SavedDraft?>(null) }
     var renameTitle by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            try {
+                val root = JSONObject().put("format", "eduresearchhub-backup").put("version", 1)
+                val array = JSONArray()
+                drafts.forEach { item ->
+                    array.put(JSONObject().put("id", item.id).put("tool", item.tool)
+                        .put("title", item.title).put("body", item.body).put("updatedAt", item.updatedAt))
+                }
+                root.put("projects", array)
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(root.toString(2)) }
+                    ?: throw IllegalStateException("Unable to open backup destination")
+                Toast.makeText(context, "Backup exported successfully", Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, "Backup failed: ${error.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    ?: throw IllegalStateException("Unable to read backup file")
+                if (json.length > 5_000_000) throw IllegalArgumentException("Backup file is too large")
+                val root = JSONObject(json)
+                if (root.optString("format") != "eduresearchhub-backup" || root.optInt("version") != 1) {
+                    throw IllegalArgumentException("This is not a supported EdureSearch Hub backup")
+                }
+                val array = root.optJSONArray("projects") ?: throw IllegalArgumentException("Backup projects are missing")
+                if (array.length() > 10000) throw IllegalArgumentException("Backup contains too many projects")
+                val imported = (0 until array.length()).map { index ->
+                    val item = array.getJSONObject(index)
+                    val id = item.getLong("id")
+                    val tool = item.getString("tool").take(120)
+                    val title = item.getString("title").take(300)
+                    val body = item.getString("body")
+                    if (id <= 0L || tool.isBlank() || title.isBlank() || body.length > 1_000_000) {
+                        throw IllegalArgumentException("Backup contains invalid project data")
+                    }
+                    SavedDraft(id, tool, title, body, item.optLong("updatedAt", System.currentTimeMillis()))
+                }
+                onImport(imported)
+                Toast.makeText(context, "${imported.size} project(s) restored", Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                Toast.makeText(context, "Restore failed: ${error.localizedMessage ?: "invalid backup"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val visibleDrafts = drafts.filter {
         it.title.contains(searchText, ignoreCase = true) ||
             it.tool.contains(searchText, ignoreCase = true) ||
@@ -431,6 +488,13 @@ private fun ProjectsScreen(
             Column {
                 Text("My Projects", color = if (darkMode) Color.White else Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text("${drafts.size} saved locally on this device", color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 12.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { backupLauncher.launch("eduresearchhub-backup.json") }, enabled = drafts.isNotEmpty()) {
+                Icon(Icons.Default.FileDownload, contentDescription = "Export backup", tint = if (darkMode) Gold else Navy)
+            }
+            IconButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "text/json", "text/plain")) }) {
+                Icon(Icons.Default.FileUpload, contentDescription = "Restore backup", tint = if (darkMode) Gold else Navy)
             }
         }
         Spacer(Modifier.height(16.dp))
