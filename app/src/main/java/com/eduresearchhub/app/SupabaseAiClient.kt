@@ -64,7 +64,7 @@ object SupabaseAiClient {
                     publicKey,
                     accessToken,
                     payload.toString(),
-                    60_000
+                    if (attachment != null) 120_000 else 60_000
                 )
                 result.optString("text").takeIf { it.isNotBlank() }
                     ?: throw IllegalStateException(result.optString("error").ifBlank { "AI returned an empty response." })
