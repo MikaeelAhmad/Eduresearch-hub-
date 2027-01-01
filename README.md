@@ -35,6 +35,7 @@ An Android-first educational AI and research studio.
 - Local JSON backup and restore through Android document pickers; restore validates imported records and merges without deleting existing work.
 - Automated unit tests for project validation and PDF line wrapping, run by GitHub Actions.
 - Native Android PDF export with word-aware wrapping, pagination, footers and cleanup.
+- Citation Manager workspace with structured APA 7, MLA 9 and Chicago reference-entry templates plus a source-verification checklist. This is a guided reference builder, not yet an automatic style parser; verify final entries against the official style guide and publisher record.
 - Live scholarly metadata search in Research Assistant using the public Crossref registry. DOI checks run with bounded concurrency. Each returned DOI is checked against its Crossref record; this confirms metadata registration, not the truth of a paper's findings.
 - Branded navy-and-gold Android launcher icon.
 - GitHub Actions runs Android lint, unit tests, debug APK packaging and Room instrumentation tests (emulator availability is still being stabilised).
