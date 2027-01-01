@@ -10,7 +10,6 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
-import java.util.Date
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -144,8 +143,8 @@ object SupabaseAuthClient {
     private fun JSONObject.toSession(): Session {
         val access = optString("access_token")
         val refresh = optString("refresh_token")
-        val user = optJSONObject("user")
-        val id = user?.optString("id").orEmpty()
+        val user = optJSONObject("user") ?: JSONObject()
+        val id = user.optString("id")
         if (access.isBlank() || refresh.isBlank() || id.isBlank()) {
             throw IllegalStateException(
                 optString("msg").ifBlank {
