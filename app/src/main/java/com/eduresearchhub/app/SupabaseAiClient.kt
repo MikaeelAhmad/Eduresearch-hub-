@@ -94,7 +94,7 @@ object SupabaseAiClient {
                 prefs.edit().putString("supabase_ai_access_token", accessToken).apply()
             }
             val payload = JSONObject().put("prompt", prompt).put("aspectRatio", aspectRatio)
-            requestJson("$base/functions/v1/ai-image-generate", "POST", publicKey, accessToken, payload.toString(), 120_000)
+            requestJson("$base/functions/v1/ai-image-generate", "POST", publicKey, accessToken, payload.toString(), 120_000, 12_000_000)
         }
 
     private fun requestJson(
@@ -103,7 +103,8 @@ object SupabaseAiClient {
         publicKey: String,
         bearer: String?,
         payload: String,
-        timeoutMs: Int
+        timeoutMs: Int,
+        maxResponseChars: Int = 1_000_000
     ): JSONObject {
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             requestMethod = method
@@ -121,7 +122,7 @@ object SupabaseAiClient {
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val response = stream?.bufferedReader(Charsets.UTF_8)?.use { reader ->
                 val text = reader.readText()
-                if (text.length > 1_000_000) throw IllegalStateException("AI response exceeded the 1 MB safety limit.")
+                if (text.length > maxResponseChars) throw IllegalStateException("AI response exceeded the safety limit.")
                 text
             }.orEmpty()
             val json = try { JSONObject(response) } catch (_: Exception) { JSONObject() }
