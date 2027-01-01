@@ -1337,6 +1337,23 @@ private fun AuthScreen(
     var message by remember { mutableStateOf<String?>(null) }
     val foreground = if (darkMode) Color.White else Ink
 
+    LaunchedEffect(session?.userId) {
+        if (session != null) {
+            try {
+                val profile = SupabaseAuthClient.fetchProfile(context)
+                if (profile != null) {
+                    fullName = profile.fullName
+                    academicLevel = profile.academicLevel
+                    programme = profile.programme
+                    interests = profile.researchInterests
+                    country = profile.country
+                }
+            } catch (error: Exception) {
+                message = error.message ?: "Your profile could not be loaded. You can still edit and save it."
+            }
+        }
+    }
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
