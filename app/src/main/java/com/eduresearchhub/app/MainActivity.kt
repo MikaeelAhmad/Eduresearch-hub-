@@ -65,6 +65,12 @@ private fun templatesFor(tool: String): List<WorkspaceTemplate> = when (tool) {
         WorkspaceTemplate("Literature review", "TOPIC:\n\nSCOPE AND SEARCH STRATEGY\n\nTHEME 1\n\nTHEME 2\n\nAREAS OF AGREEMENT\n\nRESEARCH GAPS\n\nSUMMARY\n\nVERIFIED REFERENCES"),
         WorkspaceTemplate("Source evaluation", "SOURCE TITLE:\nAUTHOR / ORGANISATION:\nPUBLICATION DATE:\nURL / IDENTIFIER:\n\nMAIN CLAIMS:\n\nEVIDENCE PROVIDED:\n\nLIMITATIONS / BIAS:\n\nRELEVANCE TO MY RESEARCH:")
     )
+    "Citation Manager" -> listOf(
+        WorkspaceTemplate("APA 7 reference builder", "SOURCE TYPE (journal article / book / website):\n\nAUTHOR(S):\n\nYEAR / FULL DATE:\n\nTITLE:\n\nJOURNAL / PUBLISHER / WEBSITE:\n\nVOLUME:          ISSUE:          PAGES:\n\nDOI / URL:\n\nAPA 7 REFERENCE (assemble and verify punctuation):\n\nIN-TEXT CITATION (narrative):\n\nIN-TEXT CITATION (parenthetical):"),
+        WorkspaceTemplate("MLA 9 works-cited builder", "AUTHOR(S):\n\nTITLE OF SOURCE:\n\nCONTAINER / JOURNAL / WEBSITE:\n\nOTHER CONTRIBUTORS:\n\nVERSION / NUMBER:\n\nPUBLISHER:\n\nPUBLICATION DATE:\n\nLOCATION (pages / DOI / URL):\n\nMLA 9 WORKS CITED ENTRY (assemble and verify):\n\nIN-TEXT CITATION:"),
+        WorkspaceTemplate("Chicago bibliography builder", "AUTHOR(S):\n\nTITLE:\n\nJOURNAL / BOOK / WEBSITE:\n\nPUBLICATION DETAILS:\n\nDATE:\n\nPAGE(S):\n\nDOI / URL:\n\nCHICAGO BIBLIOGRAPHY ENTRY (verify chosen notes-bibliography or author-date system):\n\nFOOTNOTE / ENDNOTE:"),
+        WorkspaceTemplate("Reference quality-check log", "SOURCE TITLE:\nAUTHOR / ORGANISATION:\nYEAR:\nDOI / URL:\n\n1. Does the source exist in the publisher / DOI registry?\n2. Are author names and title exact?\n3. Is the publication date correct?\n4. Does the DOI resolve to the same work?\n5. Have volume, issue and page details been checked?\n6. Is this source actually cited in the text?\n\nVERIFICATION NOTES:\n\nSTATUS: Not checked / Partially checked / Verified against publisher record")
+    )
     "Book Creator" -> listOf(
         WorkspaceTemplate("Book outline", "BOOK TITLE\nSubtitle:\nAuthor:\n\nPREFACE\n\nTABLE OF CONTENTS\n1. Chapter One\n2. Chapter Two\n3. Chapter Three\n\nCONCLUSION\n\nABOUT THE AUTHOR"),
         WorkspaceTemplate("Chapter draft", "CHAPTER TITLE\n\nLEARNING / READING OBJECTIVES\n\nINTRODUCTION\n\nSECTION 1\n\nSECTION 2\n\nKEY TAKEAWAYS\n\nCHAPTER SUMMARY"),
@@ -111,6 +117,7 @@ private fun templatesFor(tool: String): List<WorkspaceTemplate> = when (tool) {
 private val studioTools = listOf(
     StudioTool("AI Article Writer", "Essays, reports and articles", Icons.Default.Article, "Create structured educational articles, essays, reports and stories."),
     StudioTool("Research Assistant", "Explore topics and sources", Icons.Default.Search, "Organise research questions, summaries and citations. Sources must be verified and never invented."),
+    StudioTool("Citation Manager", "APA 7, MLA 9 and Chicago templates", Icons.Default.FormatQuote, "Prepare structured reference entries and verification logs. Always check final formatting against the required style guide and publisher record."),
     StudioTool("Book Creator", "Build books chapter by chapter", Icons.Default.MenuBook, "Plan a book, organise chapters, prepare a table of contents and export finished work."),
     StudioTool("Hausa Translator", "Hausa ↔ English", Icons.Default.Translate, "Translate and proofread Hausa and English while preserving ƙ, ɗ and ɓ."),
     StudioTool("Lesson Creator", "Plans and learning outcomes", Icons.Default.School, "Prepare lesson plans, objectives, teaching materials, activities and assessments."),
