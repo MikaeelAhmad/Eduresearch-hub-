@@ -17,7 +17,7 @@ object SupabaseAiClient {
     private const val DEFAULT_SUPABASE_URL = "https://jiwkhgckbvjzpzzxdbfs.supabase.co"
     private const val DEFAULT_SUPABASE_PUBLIC_KEY = "sb_publishable_vZcFCXazW2LwjE8OSy7UJQ_sqKMK_it"
 
-    suspend fun generate(context: Context, tool: String, prompt: String, language: String = ""): String =
+    suspend fun generate(context: Context, tool: String, prompt: String, language: String = "", attachmentMimeType: String? = null, attachmentBase64: String? = null): String =
         withContext(Dispatchers.IO) {
             require(prompt.isNotBlank() && prompt.length <= 12_000) { "Prompt must be between 1 and 12,000 characters." }
             val prefs = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
@@ -50,6 +50,13 @@ object SupabaseAiClient {
                 .put("tool", tool)
                 .put("prompt", prompt)
                 .put("language", language)
+            if (!attachmentMimeType.isNullOrBlank() && !attachmentBase64.isNullOrBlank()) {
+                require(attachmentMimeType == "application/pdf" || attachmentMimeType in setOf("image/jpeg", "image/png", "image/webp", "image/gif")) {
+                    "AI can read PDF, JPEG, PNG, WEBP and GIF attachments. Convert other document formats to PDF or TXT."
+                }
+                require(attachmentBase64.length <= 11_200_000) { "Attachment is too large for AI processing." }
+                payload.put("attachment", JSONObject().put("mimeType", attachmentMimeType).put("data", attachmentBase64))
+            }
             try {
                 val result = requestJson(
                     "$base/functions/v1/ai-generate",
