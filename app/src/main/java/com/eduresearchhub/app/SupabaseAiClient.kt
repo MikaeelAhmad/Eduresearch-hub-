@@ -77,6 +77,26 @@ object SupabaseAiClient {
             }
         }
 
+
+    suspend fun generateImage(context: Context, prompt: String, aspectRatio: String = "1:1"): JSONObject =
+        withContext(Dispatchers.IO) {
+            require(prompt.isNotBlank() && prompt.length <= 4000) { "Image prompt must be between 5 and 4,000 characters." }
+            val prefs = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
+            val base = (prefs.getString("supabase_url", null) ?: DEFAULT_SUPABASE_URL).trimEnd('/')
+            val publicKey = prefs.getString("supabase_anon_key", null) ?: DEFAULT_SUPABASE_PUBLIC_KEY
+            require(base.startsWith("https://")) { "Supabase URL must use HTTPS." }
+            val accountSession = try { SupabaseAuthClient.restoreSession(context) } catch (_: Exception) { null }
+            var accessToken = accountSession?.accessToken ?: prefs.getString("supabase_ai_access_token", null)
+            if (accessToken.isNullOrBlank()) {
+                val auth = requestJson("$base/auth/v1/signup", "POST", publicKey, null, JSONObject().put("data", JSONObject()).toString(), 25_000)
+                accessToken = auth.optString("access_token").takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException(auth.optString("msg").ifBlank { "Guest sign-in failed. Enable anonymous sign-ins in Supabase Auth." })
+                prefs.edit().putString("supabase_ai_access_token", accessToken).apply()
+            }
+            val payload = JSONObject().put("prompt", prompt).put("aspectRatio", aspectRatio)
+            requestJson("$base/functions/v1/ai-image-generate", "POST", publicKey, accessToken, payload.toString(), 120_000)
+        }
+
     private fun requestJson(
         address: String,
         method: String,
