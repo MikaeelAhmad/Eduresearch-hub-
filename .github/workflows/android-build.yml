@@ -8,8 +8,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: android-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-ci
+  cancel-in-progress: false
 
 jobs:
   build:
