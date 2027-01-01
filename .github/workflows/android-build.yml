@@ -52,14 +52,7 @@ jobs:
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
           script: |
-            mkdir -p app/build/reports/androidTests/connected
-            set +e
-            adb wait-for-device
-            adb shell getprop sys.boot_completed
-            gradle :app:connectedDebugAndroidTest
-            test_status=$?
-            adb logcat -d -v threadtime > app/build/reports/androidTests/connected/emulator-logcat.txt || true
-            exit "$test_status"
+            sh -c 'mkdir -p app/build/reports/androidTests/connected; adb wait-for-device; adb shell getprop sys.boot_completed; gradle :app:connectedDebugAndroidTest; test_status=$?; adb logcat -d -v threadtime > app/build/reports/androidTests/connected/emulator-logcat.txt || true; exit "$test_status"'
       - name: Upload Android lint report
         if: always()
         uses: actions/upload-artifact@v4
