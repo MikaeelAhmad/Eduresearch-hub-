@@ -220,6 +220,8 @@ private fun EdureSearchApp() {
     var selectedDraftId by remember { mutableStateOf<Long?>(null) }
     var showProjects by remember { mutableStateOf(false) }
     var showChatAssistant by remember { mutableStateOf(false) }
+    var showAuth by remember { mutableStateOf(false) }
+    var authSession by remember { mutableStateOf(SupabaseAuthClient.currentSession(context)) }
     var query by remember { mutableStateOf("") }
     var darkMode by remember { mutableStateOf(context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) }
     val database = remember { RoomDraftDatabase.get(context) }
@@ -230,6 +232,11 @@ private fun EdureSearchApp() {
     LaunchedEffect(database) {
         drafts = withContext(Dispatchers.IO) { migrateLegacyDrafts(context, database) }
         storageReady = true
+    }
+
+    LaunchedEffect(Unit) {
+        try { authSession = SupabaseAuthClient.restoreSession(context) }
+        catch (_: Exception) { /* Keep the encrypted session for retry after transient network errors. */ }
     }
 
     fun persistDrafts(updated: List<SavedDraft>, successMessage: String? = null, afterSave: () -> Unit = {}) {
@@ -243,8 +250,8 @@ private fun EdureSearchApp() {
         }
     }
 
-    BackHandler(enabled = showProjects || showChatAssistant) {
-        if (showChatAssistant) showChatAssistant = false else showProjects = false
+    BackHandler(enabled = showProjects || showChatAssistant || showAuth) {
+        when { showAuth -> showAuth = false; showChatAssistant -> showChatAssistant = false; else -> showProjects = false }
     }
 
     MaterialTheme(
@@ -328,6 +335,12 @@ private fun EdureSearchApp() {
                     darkMode = darkMode,
                     onBack = { showChatAssistant = false }
                 )
+                showAuth -> AuthScreen(
+                    darkMode = darkMode,
+                    session = authSession,
+                    onSessionChanged = { authSession = it },
+                    onBack = { showAuth = false }
+                )
                 else -> Dashboard(
                     query = query,
                     onQueryChange = { query = it },
@@ -345,7 +358,9 @@ private fun EdureSearchApp() {
                         selectedTool = studioTools.firstOrNull { it.title == draft.tool }
                     },
                     onProjectsClick = { showProjects = true },
-                    onChatClick = { showChatAssistant = true }
+                    onChatClick = { showChatAssistant = true },
+                    onAuthClick = { showAuth = true },
+                    accountEmail = authSession?.email
                 )
             }
         }
@@ -363,7 +378,9 @@ private fun Dashboard(
     recentDrafts: List<SavedDraft>,
     onOpenDraft: (SavedDraft) -> Unit,
     onProjectsClick: () -> Unit,
-    onChatClick: () -> Unit
+    onChatClick: () -> Unit,
+    onAuthClick: () -> Unit,
+    accountEmail: String?
 ) {
     val filtered = studioTools.filter {
         it.title.contains(query, ignoreCase = true) || it.subtitle.contains(query, ignoreCase = true)
@@ -376,12 +393,19 @@ private fun Dashboard(
                 Text("EDURESEARCH HUB", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text("Digital AI Studio", color = if (darkMode) Color.White else Navy, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
             }
+            IconButton(onClick = onAuthClick) {
+                Icon(Icons.Default.AccountCircle, contentDescription = "Account", tint = if (darkMode) Gold else Navy)
+            }
             IconButton(onClick = { showAbout = true }) {
                 Icon(Icons.Default.Info, contentDescription = "About EdureSearch Hub", tint = if (darkMode) Gold else Navy)
             }
             Surface(shape = RoundedCornerShape(14.dp), color = Navy) {
                 Icon(Icons.Default.AutoAwesome, contentDescription = "Studio mark", tint = Gold, modifier = Modifier.padding(13.dp).size(25.dp))
             }
+        }
+        if (accountEmail != null) {
+            Text("Signed in as $accountEmail", color = if (darkMode) Color(0xFFB7C1D0) else Muted, fontSize = 11.sp)
+            Spacer(Modifier.height(8.dp))
         }
         Spacer(Modifier.height(22.dp))
         Surface(shape = RoundedCornerShape(24.dp), color = Navy, modifier = Modifier.fillMaxWidth()) {
@@ -1286,6 +1310,114 @@ private fun ProjectsScreen(
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
             }
+        )
+    }
+}
+
+
+@Composable
+private fun AuthScreen(
+    darkMode: Boolean,
+    session: SupabaseAuthClient.Session?,
+    onSessionChanged: (SupabaseAuthClient.Session?) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var createAccount by remember { mutableStateOf(false) }
+    var fullName by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf(session?.email.orEmpty()) }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val foreground = if (darkMode) Color.White else Ink
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        TextButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null); Text(" Back") }
+        Text("Your EduResearch Hub account", color = foreground, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text("Sign in to prepare your account for secure cloud projects. Your existing projects remain on this device.", color = Muted, fontSize = 13.sp)
+        if (session != null) {
+            Surface(color = if (darkMode) NavySoft else Color.White, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Gold, modifier = Modifier.size(30.dp))
+                    Text("You are signed in", color = foreground, fontWeight = FontWeight.Bold)
+                    Text(session.email ?: session.userId, color = Muted, fontSize = 12.sp)
+                    Button(
+                        enabled = !busy,
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    SupabaseAuthClient.signOut(context)
+                                    onSessionChanged(null)
+                                    message = "You have signed out."
+                                } catch (error: Exception) {
+                                    message = error.message ?: "Sign-out failed."
+                                } finally { busy = false }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (busy) "Please wait…" else "Sign out") }
+                }
+            }
+        } else {
+            if (createAccount) {
+                OutlinedTextField(
+                    value = fullName, onValueChange = { fullName = it.take(120) },
+                    label = { Text("Full name") }, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+            }
+            OutlinedTextField(
+                value = email, onValueChange = { email = it.take(254) },
+                label = { Text("Email address") }, modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = password, onValueChange = { password = it.take(128) },
+                label = { Text("Password (minimum 8 characters)") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true
+            )
+            Button(
+                enabled = !busy && email.isNotBlank() && password.length >= 8 && (!createAccount || fullName.isNotBlank()),
+                onClick = {
+                    busy = true
+                    message = null
+                    scope.launch {
+                        try {
+                            if (createAccount) {
+                                val result = SupabaseAuthClient.signUp(context, email, password, fullName)
+                                onSessionChanged(result.session)
+                                message = if (result.confirmationRequired) {
+                                    "Account created. Check your email and confirm the address before signing in."
+                                } else "Account created and signed in successfully."
+                            } else {
+                                onSessionChanged(SupabaseAuthClient.signIn(context, email, password))
+                                message = "You are now signed in."
+                            }
+                            password = ""
+                        } catch (error: Exception) {
+                            message = error.message ?: "Authentication failed. Please try again."
+                        } finally { busy = false }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) {
+                Text(when { busy -> "Please wait…"; createAccount -> "Create account"; else -> "Sign in" })
+            }
+            TextButton(onClick = { createAccount = !createAccount; message = null }) {
+                Text(if (createAccount) "Already have an account? Sign in" else "New here? Create an account")
+            }
+        }
+        message?.let {
+            Text(it, color = if (it.contains("successfully") || it.contains("created")) Color(0xFF2E8B57) else foreground, fontSize = 12.sp)
+        }
+        Text(
+            "Security: passwords are sent only to Supabase Auth over HTTPS. Session tokens are encrypted with Android Keystore. The app never asks for your Gemini secret or Supabase service-role key.",
+            color = Muted, fontSize = 11.sp, lineHeight = 16.sp
         )
     }
 }
