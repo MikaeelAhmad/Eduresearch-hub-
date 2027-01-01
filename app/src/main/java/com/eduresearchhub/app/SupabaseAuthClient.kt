@@ -137,7 +137,20 @@ object SupabaseAuthClient {
         request(
             "$BASE_URL/auth/v1/recover",
             "POST",
-            JSONObject().put("email", email.trim())
+            JSONObject()
+                .put("email", email.trim())
+                .put("redirect_to", "eduresearchhub://auth/reset")
+        )
+    }
+
+    suspend fun updatePassword(recoveryAccessToken: String, newPassword: String) = withContext(Dispatchers.IO) {
+        require(recoveryAccessToken.isNotBlank()) { "The password reset link is invalid or expired. Request a new link." }
+        require(newPassword.length in 8..128) { "Password must contain between 8 and 128 characters." }
+        request(
+            "$BASE_URL/auth/v1/user",
+            "PUT",
+            JSONObject().put("password", newPassword),
+            recoveryAccessToken
         )
     }
 
