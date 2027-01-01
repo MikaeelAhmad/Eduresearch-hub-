@@ -124,12 +124,14 @@ private val studioTools = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val recoveryToken = intent?.data?.fragment
+        val recoveryParts = intent?.data?.fragment
             ?.split("&")
-            ?.firstNotNullOfOrNull { part ->
+            ?.mapNotNull { part ->
                 val pair = part.split("=", limit = 2)
-                if (pair.size == 2 && pair[0] == "access_token") android.net.Uri.decode(pair[1]) else null
-            }
+                if (pair.size == 2) pair[0] to android.net.Uri.decode(pair[1]) else null
+            }?.toMap().orEmpty()
+        val recoveryToken = recoveryParts["access_token"]
+            ?.takeIf { recoveryParts["type"] == "recovery" }
         setContent { EdureSearchApp(recoveryAccessToken = recoveryToken) }
     }
 }
