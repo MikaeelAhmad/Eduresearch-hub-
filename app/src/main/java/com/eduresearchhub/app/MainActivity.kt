@@ -913,7 +913,9 @@ private fun ToolWorkspace(
                                             val extracted = bytes.toString(Charsets.UTF_8)
                                             if (extracted.isBlank()) throw IllegalStateException("The attached text file is empty.")
                                             aiStage = "Reading text from " + selected.name + "…"
-                                            SupabaseAiClient.generate(context, tool.title, fullPrompt + "\n\nATTACHED FILE: " + selected.name + "\n\n" + extracted, language)
+                                            val clippedPrompt = fullPrompt.take(3500)
+                                            val clippedFile = extracted.take(8000) + if (extracted.length > 8000) "\n[Only the first 8,000 characters were included. Attach a smaller file for complete analysis.]" else ""
+                                            SupabaseAiClient.generate(context, tool.title, clippedPrompt + "\n\nATTACHED FILE: " + selected.name + "\n\n" + clippedFile, language)
                                         } else {
                                             aiStage = "Analysing " + selected.name + " with multimodal AI…"
                                             SupabaseAiClient.generate(context, tool.title, fullPrompt, language, selected.mimeType, Base64.encodeToString(bytes, Base64.NO_WRAP))
