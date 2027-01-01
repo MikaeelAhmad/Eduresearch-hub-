@@ -6,6 +6,8 @@ import android.net.Uri
 import java.io.ByteArrayOutputStream
 import android.os.Bundle
 import android.graphics.Paint
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.widget.Toast
@@ -18,6 +20,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -30,6 +35,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import android.util.Base64
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
@@ -51,6 +58,8 @@ private val Muted = Color(0xFF6D7788)
 
 data class StudioTool(val title: String, val subtitle: String, val icon: ImageVector, val description: String)
 data class SavedDraft(val id: Long, val tool: String, val title: String, val body: String, val updatedAt: Long, val favorite: Boolean = false)
+
+private data class WorkspaceAttachment(val uri: Uri, val name: String, val mimeType: String, val sizeBytes: Long)
 
 private data class WorkspaceTemplate(val name: String, val content: String)
 
@@ -585,6 +594,11 @@ private fun ToolWorkspace(
     var researchLoading by remember { mutableStateOf(false) }
     var researchError by remember { mutableStateOf<String?>(null) }
     var aiLoading by remember { mutableStateOf(false) }
+    var aiElapsedSeconds by remember { mutableStateOf(0) }
+    var aiStage by remember { mutableStateOf("Preparing your request…") }
+    var attachment by remember { mutableStateOf<WorkspaceAttachment?>(null) }
+    var generatedImage by remember { mutableStateOf<Bitmap?>(null) }
+    var generatedImageBase64 by remember { mutableStateOf<String?>(null) }
     var aiError by remember { mutableStateOf<String?>(null) }
     var showAiSetup by remember { mutableStateOf(false) }
     var aiSetupUrl by remember { mutableStateOf("") }
@@ -596,6 +610,37 @@ private fun ToolWorkspace(
     }
     BackHandler { requestExit() }
     val context = LocalContext.current
+    LaunchedEffect(aiLoading) {
+        if (aiLoading) {
+            aiElapsedSeconds = 0
+            while (aiLoading) { delay(1000); aiElapsedSeconds += 1 }
+        }
+    }
+    val attachmentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            val resolver = context.contentResolver
+            val mime = resolver.getType(uri) ?: "application/octet-stream"
+            val name = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "Selected file"
+            val size = resolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else 0L } ?: 0L
+            if (size > 8L * 1024 * 1024) aiError = "Files must be 8 MB or smaller."
+            else if (mime !in setOf("application/pdf", "text/plain", "text/csv") && !mime.startsWith("image/")) aiError = "Choose a PDF, TXT, CSV or supported image file."
+            else { attachment = WorkspaceAttachment(uri, name, mime, size); aiError = null }
+        }
+    }
+    val imageSaveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        if (uri != null && generatedImageBase64 != null) {
+            try {
+                val bitmap = generatedImage ?: throw IllegalStateException("No generated image is available.")
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                }
+                Toast.makeText(context, "Generated image saved.", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(context, "Unable to save generated image.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val textLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
             try {
@@ -800,6 +845,26 @@ private fun ToolWorkspace(
         }
         Spacer(Modifier.height(12.dp))
         if (tool.title != "AI Image Creator") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { attachmentLauncher.launch(arrayOf("application/pdf", "text/plain", "text/csv", "image/*")) }, enabled = !aiLoading, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.AttachFile, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Attach file")
+                }
+                attachment?.let { TextButton(onClick = { attachment = null }) { Icon(Icons.Default.Close, contentDescription = "Remove attachment"); Text("Remove") } }
+            }
+            attachment?.let { selected ->
+                Surface(color = if (darkMode) NavySoft else Color(0xFFEFF3F8), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (selected.mimeType.startsWith("image/")) Icons.Default.Image else Icons.Default.Description, contentDescription = null, tint = Gold)
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(selected.name, color = if (darkMode) Color.White else Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(selected.mimeType + " • " + (selected.sizeBytes / 1024).toString() + " KB", color = Muted, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
             Button(
                 onClick = {
                     val prefs = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
@@ -830,7 +895,37 @@ private fun ToolWorkspace(
                                     val language = if (tool.title == "Hausa Translator")
                                         "Translate in the direction explicitly requested by the user. Preserve Hausa characters ƙ, ɗ and ɓ."
                                     else ""
-                                    val generated = SupabaseAiClient.generate(context, tool.title, fullPrompt, language)
+                                    aiStage = if (attachment != null) "Reading " + attachment!!.name + "…" else "Sending your question to AI…"
+                                    val selected = attachment
+                                    val generated = if (selected != null) {
+                                        val bytes = context.contentResolver.openInputStream(selected.uri)?.use { input ->
+                                            val output = ByteArrayOutputStream()
+                                            val buffer = ByteArray(8192)
+                                            var total = 0
+                                            while (true) {
+                                                val count = input.read(buffer)
+                                                if (count < 0) break
+                                                total += count
+                                                if (total > 8 * 1024 * 1024) throw IllegalStateException("Attachment exceeds the 8 MB limit.")
+                                                output.write(buffer, 0, count)
+                                            }
+                                            output.toByteArray()
+                                        } ?: throw IllegalStateException("Could not read the selected attachment.")
+                                        if (selected.mimeType == "text/plain" || selected.mimeType == "text/csv") {
+                                            val extracted = bytes.toString(Charsets.UTF_8)
+                                            if (extracted.isBlank()) throw IllegalStateException("The attached text file is empty.")
+                                            aiStage = "Reading text from " + selected.name + "…"
+                                            val clippedPrompt = fullPrompt.take(3500)
+                                            val clippedFile = extracted.take(8000) + if (extracted.length > 8000) "\n[Only the first 8,000 characters were included. Attach a smaller file for complete analysis.]" else ""
+                                            SupabaseAiClient.generate(context, tool.title, clippedPrompt + "\n\nATTACHED FILE: " + selected.name + "\n\n" + clippedFile, language)
+                                        } else {
+                                            aiStage = "Analysing " + selected.name + " with multimodal AI…"
+                                            SupabaseAiClient.generate(context, tool.title, fullPrompt, language, selected.mimeType, Base64.encodeToString(bytes, Base64.NO_WRAP))
+                                        }
+                                    } else {
+                                        aiStage = if (tool.title == "Research Assistant") "Reviewing research metadata…" else "Generating your response…"
+                                        SupabaseAiClient.generate(context, tool.title, fullPrompt, language)
+                                    }
                                     body = body.trimEnd() + (if (body.isBlank()) "" else "\n\n") +
                                         "AI DRAFT — REVIEW BEFORE USE\n\n" + generated
                                     saved = false
@@ -852,15 +947,95 @@ private fun ToolWorkspace(
                 Spacer(Modifier.width(8.dp))
                 Text(if (aiLoading) "Generating…" else if (tool.title == "Hausa Translator") "Translate with AI" else "Generate with AI")
             }
+            if (aiLoading) {
+                Surface(color = if (darkMode) NavySoft else Color(0xFFEFF3F8), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(aiStage, color = if (darkMode) Color.White else Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("Please keep this screen open while the request is processed.", color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        Text("Elapsed time: " + (aiElapsedSeconds / 60).toString() + ":" + (aiElapsedSeconds % 60).toString().padStart(2, '0'), color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
             aiError?.let { Text(it, color = Color(0xFFB54747), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)) }
             Text(
                 "AI requires your own configured Supabase backend and Gemini free-tier access. No provider key is stored in this app.",
                 color = Muted, fontSize = 11.sp, lineHeight = 16.sp
             )
         } else {
-            Surface(color = if (darkMode) NavySoft else Color(0xFFFFF5E2), shape = RoundedCornerShape(14.dp)) {
-                Text("Image generation needs a separate image provider. No fake image result will be shown.", modifier = Modifier.padding(14.dp), color = if (darkMode) Color.White else Navy, fontSize = 12.sp)
+            Text("Describe the image you want. Gemini image generation runs securely through your Supabase backend.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Button(
+                onClick = {
+                    val prompt = body.trim().ifBlank { title.trim() }
+                    if (prompt.length < 5) aiError = "Describe the image in at least 5 characters."
+                    else {
+                        aiError = null
+                        aiLoading = true
+                        aiStage = "Preparing your image prompt…"
+                        researchScope.launch {
+                            try {
+                                aiStage = "Generating image with Gemini…"
+                                val result = SupabaseAiClient.generateImage(context, prompt)
+                                val encoded = result.optString("imageBase64")
+                                val mime = result.optString("mimeType")
+                                if (encoded.isBlank() || !mime.startsWith("image/")) throw IllegalStateException(result.optString("error").ifBlank { "Image provider returned no image." })
+                                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                    ?: throw IllegalStateException("Generated image could not be decoded.")
+                                generatedImageBase64 = encoded
+                                generatedImage = bitmap
+                                saved = false
+                            } catch (error: Exception) {
+                                aiError = error.message ?: "Image generation failed."
+                            } finally {
+                                aiLoading = false
+                            }
+                        }
+                    }
+                },
+                enabled = !aiLoading,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                if (aiLoading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (aiLoading) "Generating image…" else "Generate image with AI")
             }
+            if (aiLoading) {
+                Surface(color = if (darkMode) NavySoft else Color(0xFFEFF3F8), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(aiStage, color = if (darkMode) Color.White else Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        Text("Elapsed time: " + (aiElapsedSeconds / 60).toString() + ":" + (aiElapsedSeconds % 60).toString().padStart(2, '0'), color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            generatedImage?.let { bitmap ->
+                Surface(color = if (darkMode) NavySoft else Color.White, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Image(bitmap = bitmap.asImageBitmap(), contentDescription = "AI-generated image", modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp), contentScale = ContentScale.Fit)
+                }
+                OutlinedButton(onClick = { imageSaveLauncher.launch((title.ifBlank { "eduresearch-ai-image" }).take(40) + ".png") }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Download, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Save generated image")
+                }
+            }
+            aiError?.let { Text(it, color = Color(0xFFB54747), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)) }
         }
         OutlinedButton(
             onClick = { showTemplatePicker = true },

@@ -45,7 +45,7 @@ Deno.serve(async (request) => {
   const model = Deno.env.get("GEMINI_MODEL");
   if (!apiKey || !model) return json(503, { error: "AI service has not been configured by the administrator." });
 
-  let payload: { tool?: string; prompt?: string; language?: string };
+  let payload: { tool?: string; prompt?: string; language?: string; attachment?: { mimeType?: string; data?: string } };
   try { payload = await request.json(); }
   catch { return json(400, { error: "Request body must be valid JSON." }); }
 
@@ -54,6 +54,11 @@ Deno.serve(async (request) => {
   const language = payload.language?.trim().slice(0, 80) ?? "";
   if (!allowedTools.has(tool)) return json(400, { error: "Unsupported studio tool." });
   if (prompt.length < 2 || prompt.length > 12000) return json(400, { error: "Prompt must contain 2–12,000 characters." });
+  const attachment = payload.attachment;
+  const allowedAttachmentTypes = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"]);
+  if (attachment && (!attachment.mimeType || !allowedAttachmentTypes.has(attachment.mimeType) || !attachment.data || attachment.data.length > 11_200_000)) {
+    return json(400, { error: "Unsupported or oversized attachment. Supported: PDF, JPEG, PNG, WEBP and GIF up to 8 MB." });
+  }
 
   // Best-effort per-session burst limit; production deployments should add a durable shared limiter.
   const sessionId = authorization.slice(-48);
@@ -72,7 +77,13 @@ Deno.serve(async (request) => {
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: instructionFor(tool, language) }] },
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          contents: [{
+            role: "user",
+            parts: [
+              { text: prompt + (attachment ? "\n\nPlease carefully read the attached file/image and base your answer on its actual contents. If any part is unreadable, say so." : "") },
+              ...(attachment ? [{ inlineData: { mimeType: attachment.mimeType, data: attachment.data } }] : []),
+            ],
+          }],
           generationConfig: { temperature: 0.6, maxOutputTokens: 4096 },
         }),
       },
