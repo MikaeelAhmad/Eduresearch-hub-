@@ -1326,6 +1326,10 @@ private fun AuthScreen(
     val scope = rememberCoroutineScope()
     var createAccount by remember { mutableStateOf(false) }
     var fullName by remember { mutableStateOf("") }
+    var academicLevel by remember { mutableStateOf("") }
+    var programme by remember { mutableStateOf("") }
+    var interests by remember { mutableStateOf("") }
+    var country by remember { mutableStateOf("Nigeria") }
     var email by remember { mutableStateOf(session?.email.orEmpty()) }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -1345,6 +1349,27 @@ private fun AuthScreen(
                     Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Gold, modifier = Modifier.size(30.dp))
                     Text("You are signed in", color = foreground, fontWeight = FontWeight.Bold)
                     Text(session.email ?: session.userId, color = Muted, fontSize = 12.sp)
+                    Text("Complete your academic profile", color = foreground, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(value = fullName, onValueChange = { fullName = it.take(120) }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = academicLevel, onValueChange = { academicLevel = it.take(80) }, label = { Text("Academic level") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = programme, onValueChange = { programme = it.take(160) }, label = { Text("Programme / course") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = interests, onValueChange = { interests = it.take(1000) }, label = { Text("Research interests (separate with commas)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                    OutlinedTextField(value = country, onValueChange = { country = it.take(80) }, label = { Text("Country") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Button(
+                        enabled = !busy && fullName.isNotBlank() && country.isNotBlank(),
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    SupabaseAuthClient.updateProfile(context, fullName, academicLevel, programme, interests, country)
+                                    message = "Your academic profile has been saved."
+                                } catch (error: Exception) {
+                                    message = error.message ?: "Profile could not be saved."
+                                } finally { busy = false }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (busy) "Saving…" else "Save academic profile") }
                     Button(
                         enabled = !busy,
                         onClick = {
@@ -1410,6 +1435,20 @@ private fun AuthScreen(
             }
             TextButton(onClick = { createAccount = !createAccount; message = null }) {
                 Text(if (createAccount) "Already have an account? Sign in" else "New here? Create an account")
+            }
+            if (!createAccount) {
+                TextButton(enabled = !busy && email.isNotBlank(), onClick = {
+                    busy = true
+                    message = null
+                    scope.launch {
+                        try {
+                            SupabaseAuthClient.requestPasswordReset(email)
+                            message = "If the address is registered, Supabase will send a password reset email."
+                        } catch (error: Exception) {
+                            message = error.message ?: "Password reset request failed."
+                        } finally { busy = false }
+                    }
+                }) { Text("Forgot password? Send reset email") }
             }
         }
         message?.let {
