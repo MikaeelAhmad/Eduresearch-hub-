@@ -37,11 +37,11 @@ An Android-first educational AI and research studio.
 - Native Android PDF export with word-aware wrapping, pagination, footers and cleanup.
 - Live scholarly metadata search in Research Assistant using the public Crossref registry. DOI checks run with bounded concurrency. Each returned DOI is checked against its Crossref record; this confirms metadata registration, not the truth of a paper's findings.
 - Branded navy-and-gold Android launcher icon.
-- GitHub Actions runs Android lint, unit tests and debug APK packaging.
+- GitHub Actions runs Android lint, unit tests, debug APK packaging and Room instrumentation tests (emulator availability is still being stabilised).
 
 ## AI backend (code integrated; owner setup still required)
 
-The Android app and `supabase/functions/ai-generate/index.ts` are connected in code. The app can create a Supabase anonymous guest session and call the protected Edge Function from any text workspace. AI is **not active** until the project owner completes the server setup below.
+The Android app and `supabase/functions/ai-generate/index.ts` are connected. The protected Edge Function has been deployed to the configured Supabase project, with Gemini provider secrets configured server-side. The app supports guest AI sessions and prefers a signed-in account session when available. A successful end-to-end generation from the latest deployed version still needs a fresh in-app runtime check.
 
 1. Create or select a Supabase project and check its current Free-plan limits. Do not enable billing or paid add-ons without explicit approval.
 2. In Supabase Dashboard → Authentication → Sign In / Providers, enable **Anonymous Sign-Ins**.
@@ -50,7 +50,7 @@ The Android app and `supabase/functions/ai-generate/index.ts` are connected in c
    - `GEMINI_MODEL`: a model identifier currently available to your Google AI Studio project. Check the model's current Free Tier eligibility and quota first; model availability and free limits can change.
 4. Deploy the function from a trusted computer or cloud development environment with the Supabase CLI installed and authenticated: `supabase functions deploy ai-generate --project-ref YOUR_PROJECT_REF`. Do not put secrets in the deploy command or commit them to Git.
 5. In the installed app, open a text workspace, tap **Generate with AI** (or **Translate with AI**), and enter the Supabase Project URL and public anon/publishable key. These are public client settings, not the Gemini secret.
-6. Test one short English generation and one Hausa translation. If the app reports a configuration, permission, or quota error, check the Supabase function logs and provider quota. Never treat a failed request as a generated answer.
+6. Test one short English generation and one Hausa translation after installing the current APK. If the app reports a configuration, permission, or quota error, check the Supabase function logs and provider quota. Never treat a failed request as a generated answer.
 
 Security notes: the function expects Supabase gateway JWT verification to remain enabled; it validates tool and prompt sizes and keeps provider credentials server-side. The current in-memory request limiter is best-effort and resets when an Edge Function instance restarts, so it is not a durable production abuse-control system. The app stores its guest access token in private app preferences; clearing app data signs the guest out.
 
@@ -67,7 +67,7 @@ Security notes: the function expects Supabase gateway JWT verification to remain
 - AI generation requires the Supabase Edge Function to be deployed, anonymous sign-in enabled, Gemini server secrets configured and public project settings entered in the app. The AI client code is present, but the service is not yet activated for this project.
 - Crossref search covers scholarly publication metadata, not all websites or full-text papers.
 - Crossref DOI verification confirms that the DOI/title record exists; it does not validate the paper's methods, conclusions or quality.
-- Authentication, cloud sync and multi-device backup are not implemented.
+- Email/password sign-up and sign-in, encrypted local session storage, session refresh, sign-out, password-reset email request, and academic profile fetch/update are implemented in the Android client. Password-reset deep-link completion, Google sign-in, cloud project sync and multi-device backup remain incomplete and require end-to-end tests.
 - PDF typography, long-document edge cases and Hausa glyph rendering still need real-device testing.
 - The current APK is a debug build, not a signed production release.
 
