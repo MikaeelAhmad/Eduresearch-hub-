@@ -30,6 +30,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import android.util.Base64
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
@@ -51,6 +53,8 @@ private val Muted = Color(0xFF6D7788)
 
 data class StudioTool(val title: String, val subtitle: String, val icon: ImageVector, val description: String)
 data class SavedDraft(val id: Long, val tool: String, val title: String, val body: String, val updatedAt: Long, val favorite: Boolean = false)
+
+private data class WorkspaceAttachment(val uri: Uri, val name: String, val mimeType: String, val sizeBytes: Long)
 
 private data class WorkspaceTemplate(val name: String, val content: String)
 
@@ -585,6 +589,9 @@ private fun ToolWorkspace(
     var researchLoading by remember { mutableStateOf(false) }
     var researchError by remember { mutableStateOf<String?>(null) }
     var aiLoading by remember { mutableStateOf(false) }
+    var aiElapsedSeconds by remember { mutableStateOf(0) }
+    var aiStage by remember { mutableStateOf("Preparing your request…") }
+    var attachment by remember { mutableStateOf<WorkspaceAttachment?>(null) }
     var aiError by remember { mutableStateOf<String?>(null) }
     var showAiSetup by remember { mutableStateOf(false) }
     var aiSetupUrl by remember { mutableStateOf("") }
@@ -596,6 +603,24 @@ private fun ToolWorkspace(
     }
     BackHandler { requestExit() }
     val context = LocalContext.current
+    LaunchedEffect(aiLoading) {
+        if (aiLoading) {
+            aiElapsedSeconds = 0
+            while (aiLoading) { delay(1000); aiElapsedSeconds += 1 }
+        }
+    }
+    val attachmentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            val resolver = context.contentResolver
+            val mime = resolver.getType(uri) ?: "application/octet-stream"
+            val name = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "Selected file"
+            val size = resolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else 0L } ?: 0L
+            if (size > 8L * 1024 * 1024) aiError = "Files must be 8 MB or smaller."
+            else if (mime !in setOf("application/pdf", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.wordprocessingml.document") && !mime.startsWith("image/")) aiError = "Choose a PDF, DOCX, TXT, CSV or image file."
+            else { attachment = WorkspaceAttachment(uri, name, mime, size); aiError = null }
+        }
+    }
     val textLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
             try {
@@ -800,6 +825,26 @@ private fun ToolWorkspace(
         }
         Spacer(Modifier.height(12.dp))
         if (tool.title != "AI Image Creator") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { attachmentLauncher.launch(arrayOf("application/pdf", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/*")) }, enabled = !aiLoading, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.AttachFile, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Attach file")
+                }
+                attachment?.let { TextButton(onClick = { attachment = null }) { Icon(Icons.Default.Close, contentDescription = "Remove attachment"); Text("Remove") } }
+            }
+            attachment?.let { selected ->
+                Surface(color = if (darkMode) NavySoft else Color(0xFFEFF3F8), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (selected.mimeType.startsWith("image/")) Icons.Default.Image else Icons.Default.Description, contentDescription = null, tint = Gold)
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(selected.name, color = if (darkMode) Color.White else Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(selected.mimeType + " • " + (selected.sizeBytes / 1024).toString() + " KB", color = Muted, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
             Button(
                 onClick = {
                     val prefs = context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE)
@@ -830,7 +875,36 @@ private fun ToolWorkspace(
                                     val language = if (tool.title == "Hausa Translator")
                                         "Translate in the direction explicitly requested by the user. Preserve Hausa characters ƙ, ɗ and ɓ."
                                     else ""
-                                    val generated = SupabaseAiClient.generate(context, tool.title, fullPrompt, language)
+                                    aiStage = if (attachment != null) "Reading " + attachment!!.name + "…" else "Sending your question to AI…"
+                                    val selected = attachment
+                                    val generated = if (selected != null) {
+                                        if (selected.mimeType == "application/vnd.openxmlformats-officedocument.wordprocessingml.document") throw IllegalStateException("DOCX files are not yet supported for AI reading. Please export the document as PDF or TXT and attach it again.")
+                                        val bytes = context.contentResolver.openInputStream(selected.uri)?.use { input ->
+                                            val output = ByteArrayOutputStream()
+                                            val buffer = ByteArray(8192)
+                                            var total = 0
+                                            while (true) {
+                                                val count = input.read(buffer)
+                                                if (count < 0) break
+                                                total += count
+                                                if (total > 8 * 1024 * 1024) throw IllegalStateException("Attachment exceeds the 8 MB limit.")
+                                                output.write(buffer, 0, count)
+                                            }
+                                            output.toByteArray()
+                                        } ?: throw IllegalStateException("Could not read the selected attachment.")
+                                        if (selected.mimeType == "text/plain" || selected.mimeType == "text/csv") {
+                                            val extracted = bytes.toString(Charsets.UTF_8)
+                                            if (extracted.isBlank()) throw IllegalStateException("The attached text file is empty.")
+                                            aiStage = "Reading text from " + selected.name + "…"
+                                            SupabaseAiClient.generate(context, tool.title, fullPrompt + "\n\nATTACHED FILE: " + selected.name + "\n\n" + extracted, language)
+                                        } else {
+                                            aiStage = "Analysing " + selected.name + " with multimodal AI…"
+                                            SupabaseAiClient.generate(context, tool.title, fullPrompt, language, selected.mimeType, Base64.encodeToString(bytes, Base64.NO_WRAP))
+                                        }
+                                    } else {
+                                        aiStage = if (tool.title == "Research Assistant") "Reviewing research metadata…" else "Generating your response…"
+                                        SupabaseAiClient.generate(context, tool.title, fullPrompt, language)
+                                    }
                                     body = body.trimEnd() + (if (body.isBlank()) "" else "\n\n") +
                                         "AI DRAFT — REVIEW BEFORE USE\n\n" + generated
                                     saved = false
@@ -851,6 +925,24 @@ private fun ToolWorkspace(
                 else Icon(Icons.Default.AutoAwesome, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(if (aiLoading) "Generating…" else if (tool.title == "Hausa Translator") "Translate with AI" else "Generate with AI")
+            }
+            if (aiLoading) {
+                Surface(color = if (darkMode) NavySoft else Color(0xFFEFF3F8), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(aiStage, color = if (darkMode) Color.White else Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("Please keep this screen open while the request is processed.", color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        Text("Elapsed time: " + (aiElapsedSeconds / 60).toString() + ":" + (aiElapsedSeconds % 60).toString().padStart(2, '0'), color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
             aiError?.let { Text(it, color = Color(0xFFB54747), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)) }
             Text(
