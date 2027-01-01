@@ -207,7 +207,7 @@ object SupabaseAuthClient {
         require(researchInterests.length <= 1000 && country.isNotBlank() && country.length <= 80) {
             "Check your research interests and country."
         }
-        val interests = researchInterests.split(",", ";", "\\n")
+        val interests = researchInterests.split(',', ';', '\\n')
             .map { it.trim() }.filter { it.isNotBlank() }.distinct().take(20)
         request(
             "$BASE_URL/rest/v1/profiles?id=eq.${session.userId}",
