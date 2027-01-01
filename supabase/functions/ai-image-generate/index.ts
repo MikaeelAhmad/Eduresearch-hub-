@@ -11,6 +11,8 @@ function json(status: number, payload: unknown) {
   });
 }
 
+const recentRequests = new Map<string, number[]>();
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return json(405, { error: "Method not allowed" });
@@ -32,6 +34,14 @@ Deno.serve(async (request) => {
   const aspectRatio = payload.aspectRatio ?? "1:1";
   if (prompt.length < 5 || prompt.length > 4000) return json(400, { error: "Image prompt must contain 5–4,000 characters." });
   if (!allowedRatios.has(aspectRatio)) return json(400, { error: "Unsupported image aspect ratio." });
+
+  const sessionId = authorization.slice(-48);
+  const now = Date.now();
+  const recent = (recentRequests.get(sessionId) ?? []).filter((time) => now - time < 60_000);
+  if (recent.length >= 3) return json(429, { error: "Image generation is limited to 3 requests per minute. Please wait and try again." });
+  recent.push(now);
+  recentRequests.set(sessionId, recent);
+  if (recentRequests.size > 5000) recentRequests.clear();
 
   const model = Deno.env.get("GEMINI_IMAGE_MODEL") ?? "gemini-3.1-flash-image";
   try {
