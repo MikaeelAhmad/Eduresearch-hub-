@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -1404,7 +1405,8 @@ private fun AuthScreen(
             OutlinedTextField(
                 value = password, onValueChange = { password = it.take(128) },
                 label = { Text("Password (minimum 8 characters)") },
-                modifier = Modifier.fillMaxWidth(), singleLine = true
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                visualTransformation = PasswordVisualTransformation()
             )
             Button(
                 enabled = !busy && email.isNotBlank() && password.length >= 8 && (!createAccount || fullName.isNotBlank()),
