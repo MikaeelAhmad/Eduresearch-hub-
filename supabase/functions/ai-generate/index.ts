@@ -80,7 +80,7 @@ Deno.serve(async (request) => {
           contents: [{
             role: "user",
             parts: [
-              { text: prompt + (attachment ? "\\n\\nPlease carefully read the attached file/image and base your answer on its actual contents. If any part is unreadable, say so." : "") },
+              { text: prompt + (attachment ? "\n\nPlease carefully read the attached file/image and base your answer on its actual contents. If any part is unreadable, say so." : "") },
               ...(attachment ? [{ inlineData: { mimeType: attachment.mimeType, data: attachment.data } }] : []),
             ],
           }],
