@@ -130,6 +130,48 @@ object SupabaseAuthClient {
         }
     }
 
+    suspend fun requestPasswordReset(email: String) = withContext(Dispatchers.IO) {
+        require(email.trim().matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))) {
+            "Enter a valid email address."
+        }
+        request(
+            "$BASE_URL/auth/v1/recover",
+            "POST",
+            JSONObject().put("email", email.trim())
+        )
+    }
+
+    suspend fun updateProfile(
+        context: Context,
+        fullName: String,
+        academicLevel: String,
+        programme: String,
+        researchInterests: String,
+        country: String
+    ) = withContext(Dispatchers.IO) {
+        val session = restoreSession(context)
+            ?: throw IllegalStateException("Sign in again before saving your profile.")
+        require(fullName.isNotBlank() && fullName.length <= 120) { "Enter your full name (maximum 120 characters)." }
+        require(academicLevel.length <= 80 && programme.length <= 160) { "One of the profile fields is too long." }
+        require(researchInterests.length <= 1000 && country.isNotBlank() && country.length <= 80) {
+            "Check your research interests and country."
+        }
+        val interests = researchInterests.split(",", ";", "\\n")
+            .map { it.trim() }.filter { it.isNotBlank() }.distinct().take(20)
+        request(
+            "$BASE_URL/rest/v1/profiles?id=eq.${session.userId}",
+            "PATCH",
+            JSONObject()
+                .put("full_name", fullName.trim())
+                .put("academic_level", academicLevel.trim().ifBlank { JSONObject.NULL })
+                .put("programme", programme.trim().ifBlank { JSONObject.NULL })
+                .put("research_interests", org.json.JSONArray(interests))
+                .put("country", country.trim())
+                .put("onboarding_completed", true),
+            session.accessToken
+        )
+    }
+
     fun currentSession(context: Context): Session? = readSession(context)
 
     private fun requireValidCredentials(email: String, password: String) {
