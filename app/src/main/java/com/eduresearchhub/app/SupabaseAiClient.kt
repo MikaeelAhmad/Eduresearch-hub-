@@ -25,7 +25,10 @@ object SupabaseAiClient {
             val publicKey = prefs.getString("supabase_anon_key", null) ?: DEFAULT_SUPABASE_PUBLIC_KEY
             require(base.startsWith("https://")) { "Supabase URL must use HTTPS." }
 
-            var accessToken = prefs.getString("supabase_ai_access_token", null)
+            // Prefer the verified account session when the user has signed in. Keep the
+            // existing anonymous session as a guest fallback so current AI access remains intact.
+            val accountSession = try { SupabaseAuthClient.restoreSession(context) } catch (_: Exception) { null }
+            var accessToken = accountSession?.accessToken ?: prefs.getString("supabase_ai_access_token", null)
             if (accessToken.isNullOrBlank()) {
                 val auth = requestJson(
                     "$base/auth/v1/signup",
@@ -60,8 +63,8 @@ object SupabaseAiClient {
                     ?: throw IllegalStateException(result.optString("error").ifBlank { "AI returned an empty response." })
             } catch (error: AiHttpException) {
                 if (error.status == 401 || error.status == 403) {
-                    prefs.edit().remove("supabase_ai_access_token").apply()
-                    throw IllegalStateException("AI session expired or is not authorised. Try again; the app will sign in again.")
+                    if (accountSession == null) prefs.edit().remove("supabase_ai_access_token").apply()
+                    throw IllegalStateException("AI session expired or is not authorised. Sign in again if the problem continues.")
                 }
                 throw error
             }
