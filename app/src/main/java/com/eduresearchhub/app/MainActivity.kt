@@ -624,7 +624,7 @@ private fun ToolWorkspace(
             val name = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "Selected file"
             val size = resolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else 0L } ?: 0L
             if (size > 8L * 1024 * 1024) aiError = "Files must be 8 MB or smaller."
-            else if (mime !in setOf("application/pdf", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.wordprocessingml.document") && !mime.startsWith("image/")) aiError = "Choose a PDF, DOCX, TXT, CSV or image file."
+            else if (mime !in setOf("application/pdf", "text/plain", "text/csv") && !mime.startsWith("image/")) aiError = "Choose a PDF, TXT, CSV or supported image file."
             else { attachment = WorkspaceAttachment(uri, name, mime, size); aiError = null }
         }
     }
@@ -844,7 +844,7 @@ private fun ToolWorkspace(
         Spacer(Modifier.height(12.dp))
         if (tool.title != "AI Image Creator") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { attachmentLauncher.launch(arrayOf("application/pdf", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/*")) }, enabled = !aiLoading, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { attachmentLauncher.launch(arrayOf("application/pdf", "text/plain", "text/csv", "image/*")) }, enabled = !aiLoading, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Default.AttachFile, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text("Attach file")
@@ -896,7 +896,6 @@ private fun ToolWorkspace(
                                     aiStage = if (attachment != null) "Reading " + attachment!!.name + "…" else "Sending your question to AI…"
                                     val selected = attachment
                                     val generated = if (selected != null) {
-                                        if (selected.mimeType == "application/vnd.openxmlformats-officedocument.wordprocessingml.document") throw IllegalStateException("DOCX files are not yet supported for AI reading. Please export the document as PDF or TXT and attach it again.")
                                         val bytes = context.contentResolver.openInputStream(selected.uri)?.use { input ->
                                             val output = ByteArrayOutputStream()
                                             val buffer = ByteArray(8192)
@@ -1006,6 +1005,21 @@ private fun ToolWorkspace(
                 else Icon(Icons.Default.AutoAwesome, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(if (aiLoading) "Generating image…" else "Generate image with AI")
+            }
+            if (aiLoading) {
+                Surface(color = if (darkMode) NavySoft else Color(0xFFEFF3F8), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(aiStage, color = if (darkMode) Color.White else Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        Text("Elapsed time: " + (aiElapsedSeconds / 60).toString() + ":" + (aiElapsedSeconds % 60).toString().padStart(2, '0'), color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
             generatedImage?.let { bitmap ->
                 Surface(color = if (darkMode) NavySoft else Color.White, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
