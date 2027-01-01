@@ -6,6 +6,8 @@ import android.net.Uri
 import java.io.ByteArrayOutputStream
 import android.os.Bundle
 import android.graphics.Paint
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.widget.Toast
@@ -18,6 +20,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -592,6 +597,8 @@ private fun ToolWorkspace(
     var aiElapsedSeconds by remember { mutableStateOf(0) }
     var aiStage by remember { mutableStateOf("Preparing your request…") }
     var attachment by remember { mutableStateOf<WorkspaceAttachment?>(null) }
+    var generatedImage by remember { mutableStateOf<Bitmap?>(null) }
+    var generatedImageBase64 by remember { mutableStateOf<String?>(null) }
     var aiError by remember { mutableStateOf<String?>(null) }
     var showAiSetup by remember { mutableStateOf(false) }
     var aiSetupUrl by remember { mutableStateOf("") }
@@ -619,6 +626,17 @@ private fun ToolWorkspace(
             if (size > 8L * 1024 * 1024) aiError = "Files must be 8 MB or smaller."
             else if (mime !in setOf("application/pdf", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.wordprocessingml.document") && !mime.startsWith("image/")) aiError = "Choose a PDF, DOCX, TXT, CSV or image file."
             else { attachment = WorkspaceAttachment(uri, name, mime, size); aiError = null }
+        }
+    }
+    val imageSaveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        if (uri != null && generatedImageBase64 != null) {
+            try {
+                val bytes = Base64.decode(generatedImageBase64, Base64.DEFAULT)
+                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                Toast.makeText(context, "Generated image saved.", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(context, "Unable to save generated image.", Toast.LENGTH_LONG).show()
+            }
         }
     }
     val textLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -950,9 +968,56 @@ private fun ToolWorkspace(
                 color = Muted, fontSize = 11.sp, lineHeight = 16.sp
             )
         } else {
-            Surface(color = if (darkMode) NavySoft else Color(0xFFFFF5E2), shape = RoundedCornerShape(14.dp)) {
-                Text("Image generation needs a separate image provider. No fake image result will be shown.", modifier = Modifier.padding(14.dp), color = if (darkMode) Color.White else Navy, fontSize = 12.sp)
+            Text("Describe the image you want. Gemini image generation runs securely through your Supabase backend.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Button(
+                onClick = {
+                    val prompt = body.trim().ifBlank { title.trim() }
+                    if (prompt.length < 5) aiError = "Describe the image in at least 5 characters."
+                    else {
+                        aiError = null
+                        aiLoading = true
+                        aiStage = "Preparing your image prompt…"
+                        researchScope.launch {
+                            try {
+                                aiStage = "Generating image with Gemini…"
+                                val result = SupabaseAiClient.generateImage(context, prompt)
+                                val encoded = result.optString("imageBase64")
+                                val mime = result.optString("mimeType")
+                                if (encoded.isBlank() || !mime.startsWith("image/")) throw IllegalStateException(result.optString("error").ifBlank { "Image provider returned no image." })
+                                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                    ?: throw IllegalStateException("Generated image could not be decoded.")
+                                generatedImageBase64 = encoded
+                                generatedImage = bitmap
+                                saved = false
+                            } catch (error: Exception) {
+                                aiError = error.message ?: "Image generation failed."
+                            } finally {
+                                aiLoading = false
+                            }
+                        }
+                    }
+                },
+                enabled = !aiLoading,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                if (aiLoading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (aiLoading) "Generating image…" else "Generate image with AI")
             }
+            generatedImage?.let { bitmap ->
+                Surface(color = if (darkMode) NavySoft else Color.White, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Image(bitmap = bitmap.asImageBitmap(), contentDescription = "AI-generated image", modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp), contentScale = ContentScale.Fit)
+                }
+                OutlinedButton(onClick = { imageSaveLauncher.launch((title.ifBlank { "eduresearch-ai-image" }).take(40) + ".png") }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Download, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Save generated image")
+                }
+            }
+            aiError?.let { Text(it, color = Color(0xFFB54747), fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp)) }
         }
         OutlinedButton(
             onClick = { showTemplatePicker = true },
