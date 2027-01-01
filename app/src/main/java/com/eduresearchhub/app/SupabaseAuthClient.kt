@@ -141,6 +141,44 @@ object SupabaseAuthClient {
         )
     }
 
+    data class AcademicProfile(
+        val fullName: String,
+        val academicLevel: String,
+        val programme: String,
+        val researchInterests: String,
+        val country: String
+    )
+
+    suspend fun fetchProfile(context: Context): AcademicProfile? = withContext(Dispatchers.IO) {
+        val session = restoreSession(context) ?: return@withContext null
+        val address = "$BASE_URL/rest/v1/profiles?id=eq.${session.userId}&select=full_name,academic_level,programme,research_interests,country"
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15_000
+            readTimeout = 25_000
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("apikey", PUBLIC_KEY)
+            setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+        }
+        try {
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) throw AuthHttpException(status, "Could not load your academic profile (HTTP $status).")
+            val row = org.json.JSONArray(body).optJSONObject(0) ?: return@withContext null
+            val interests = row.optJSONArray("research_interests") ?: org.json.JSONArray()
+            AcademicProfile(
+                fullName = row.optString("full_name").takeUnless { it == "null" }.orEmpty(),
+                academicLevel = row.optString("academic_level").takeUnless { it == "null" }.orEmpty(),
+                programme = row.optString("programme").takeUnless { it == "null" }.orEmpty(),
+                researchInterests = (0 until interests.length()).mapNotNull { interests.optString(it).takeIf(String::isNotBlank) }.joinToString(", "),
+                country = row.optString("country").takeUnless { it == "null" }.orEmpty().ifBlank { "Nigeria" }
+            )
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     suspend fun updateProfile(
         context: Context,
         fullName: String,
