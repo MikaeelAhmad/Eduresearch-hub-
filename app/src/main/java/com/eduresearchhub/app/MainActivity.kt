@@ -124,7 +124,13 @@ private val studioTools = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { EdureSearchApp() }
+        val recoveryToken = intent?.data?.fragment
+            ?.split("&")
+            ?.firstNotNullOfOrNull { part ->
+                val pair = part.split("=", limit = 2)
+                if (pair.size == 2 && pair[0] == "access_token") android.net.Uri.decode(pair[1]) else null
+            }
+        setContent { EdureSearchApp(recoveryAccessToken = recoveryToken) }
     }
 }
 
@@ -215,13 +221,13 @@ private fun storeDrafts(context: Context, drafts: List<SavedDraft>): Boolean {
 }
 
 @Composable
-private fun EdureSearchApp() {
+private fun EdureSearchApp(recoveryAccessToken: String? = null) {
     val context = LocalContext.current
     var selectedTool by remember { mutableStateOf<StudioTool?>(null) }
     var selectedDraftId by remember { mutableStateOf<Long?>(null) }
     var showProjects by remember { mutableStateOf(false) }
     var showChatAssistant by remember { mutableStateOf(false) }
-    var showAuth by remember { mutableStateOf(false) }
+    var showAuth by remember { mutableStateOf(recoveryAccessToken != null) }
     var authSession by remember { mutableStateOf(SupabaseAuthClient.currentSession(context)) }
     var query by remember { mutableStateOf("") }
     var darkMode by remember { mutableStateOf(context.getSharedPreferences("eduresearch_local", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) }
@@ -339,6 +345,7 @@ private fun EdureSearchApp() {
                 showAuth -> AuthScreen(
                     darkMode = darkMode,
                     session = authSession,
+                    recoveryAccessToken = recoveryAccessToken,
                     onSessionChanged = { authSession = it },
                     onBack = { showAuth = false }
                 )
@@ -1320,6 +1327,7 @@ private fun ProjectsScreen(
 private fun AuthScreen(
     darkMode: Boolean,
     session: SupabaseAuthClient.Session?,
+    recoveryAccessToken: String?,
     onSessionChanged: (SupabaseAuthClient.Session?) -> Unit,
     onBack: () -> Unit
 ) {
@@ -1335,10 +1343,13 @@ private fun AuthScreen(
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var recoveryFinished by remember { mutableStateOf(false) }
     val foreground = if (darkMode) Color.White else Ink
 
     LaunchedEffect(session?.userId) {
-        if (session != null) {
+        if (session != null && recoveryAccessToken == null) {
             try {
                 val profile = SupabaseAuthClient.fetchProfile(context)
                 if (profile != null) {
@@ -1361,7 +1372,41 @@ private fun AuthScreen(
         TextButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null); Text(" Back") }
         Text("Your EduResearch Hub account", color = foreground, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Text("Sign in to prepare your account for secure cloud projects. Your existing projects remain on this device.", color = Muted, fontSize = 13.sp)
-        if (session != null) {
+        if (recoveryAccessToken != null && !recoveryFinished) {
+            Text("Create a new password", color = foreground, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("Choose a new password for your EduResearch Hub account.", color = Muted, fontSize = 13.sp)
+            OutlinedTextField(
+                value = newPassword, onValueChange = { newPassword = it.take(128) },
+                label = { Text("New password (minimum 8 characters)") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                visualTransformation = PasswordVisualTransformation()
+            )
+            OutlinedTextField(
+                value = confirmPassword, onValueChange = { confirmPassword = it.take(128) },
+                label = { Text("Confirm new password") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                visualTransformation = PasswordVisualTransformation()
+            )
+            Button(
+                enabled = !busy && newPassword.length >= 8 && newPassword == confirmPassword,
+                onClick = {
+                    busy = true
+                    message = null
+                    scope.launch {
+                        try {
+                            SupabaseAuthClient.updatePassword(recoveryAccessToken, newPassword)
+                            recoveryFinished = true
+                            newPassword = ""
+                            confirmPassword = ""
+                            message = "Password updated successfully. Sign in with your new password."
+                        } catch (error: Exception) {
+                            message = error.message ?: "Password update failed. Request a new reset link if this one expired."
+                        } finally { busy = false }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) { Text(if (busy) "Updating…" else "Update password") }
+        } else if (session != null) {
             Surface(color = if (darkMode) NavySoft else Color.White, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Gold, modifier = Modifier.size(30.dp))
