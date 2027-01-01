@@ -631,8 +631,10 @@ private fun ToolWorkspace(
     val imageSaveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
         if (uri != null && generatedImageBase64 != null) {
             try {
-                val bytes = Base64.decode(generatedImageBase64, Base64.DEFAULT)
-                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                val bitmap = generatedImage ?: throw IllegalStateException("No generated image is available.")
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                }
                 Toast.makeText(context, "Generated image saved.", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {
                 Toast.makeText(context, "Unable to save generated image.", Toast.LENGTH_LONG).show()
